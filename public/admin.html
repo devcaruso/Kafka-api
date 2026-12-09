@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Admin — KAFKA</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+  <header class="topo">
+    <span class="topo__logo">kafka <small>admin</small></span>
+    <nav class="topo__acoes">
+      <a href="index.html" class="link">Ver loja</a>
+      <button type="button" class="link" id="btn-sair" hidden>Sair</button>
+    </nav>
+  </header>
+
+  <main class="conteudo">
+
+    <!-- ===== Entrar ===== -->
+    <section id="tela-login" class="caixa caixa--estreita" hidden>
+      <h1 class="titulo">Entrar</h1>
+      <form id="form-login" novalidate>
+        <div class="campo">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" autocomplete="username" required>
+        </div>
+        <div class="campo">
+          <label for="login-senha">Senha</label>
+          <input type="password" id="login-senha" autocomplete="current-password" required>
+        </div>
+        <p class="erro" id="login-erro" role="alert" hidden></p>
+        <button type="submit" class="botao">Entrar</button>
+      </form>
+    </section>
+
+    <!-- ===== Lista de produtos ===== -->
+    <section id="tela-lista" hidden>
+      <div class="barra">
+        <h1 class="titulo">Produtos <span id="lista-total" class="titulo__contagem"></span></h1>
+        <button type="button" class="botao botao--pequeno" id="btn-novo">Novo produto</button>
+      </div>
+      <p class="aviso" id="lista-aviso" hidden></p>
+      <ul class="lista" id="lista"></ul>
+    </section>
+
+    <!-- ===== Cadastro / edição ===== -->
+    <section id="tela-form" class="caixa" hidden>
+      <h1 class="titulo" id="form-titulo">Novo produto</h1>
+
+      <form id="form-produto" novalidate>
+        <div class="campo">
+          <label for="f-nome">Nome</label>
+          <input type="text" id="f-nome" maxlength="160" required>
+        </div>
+
+        <div class="campo">
+          <label for="f-id">Id (usado no endereço da página)</label>
+          <input type="text" id="f-id" maxlength="80" autocapitalize="off" spellcheck="false">
+          <small class="ajuda" id="f-id-ajuda">Gerado sozinho a partir do nome. Depois de salvo, não muda mais.</small>
+        </div>
+
+        <div class="linha-2">
+          <div class="campo">
+            <label for="f-preco">Preço (R$)</label>
+            <input type="text" id="f-preco" inputmode="decimal" placeholder="189,90" required>
+          </div>
+          <div class="campo">
+            <label for="f-preco-antigo">Preço antigo (opcional)</label>
+            <input type="text" id="f-preco-antigo" inputmode="decimal" placeholder="249,90">
+          </div>
+        </div>
+
+        <div class="campo">
+          <label for="f-descricao">Descrição</label>
+          <textarea id="f-descricao" rows="6"></textarea>
+          <small class="ajuda">Cada linha vira um parágrafo na página do produto.</small>
+        </div>
+
+        <fieldset class="campo">
+          <legend>Tamanhos disponíveis</legend>
+          <div class="tamanhos" id="f-tamanhos"></div>
+        </fieldset>
+
+        <fieldset class="campo">
+          <legend>Cores</legend>
+          <div id="f-cores"></div>
+          <button type="button" class="link" id="btn-add-cor">+ Adicionar cor</button>
+        </fieldset>
+
+        <fieldset class="campo">
+          <legend>Fotos (a primeira é a principal)</legend>
+          <div class="fotos" id="f-fotos"></div>
+          <label class="botao botao--claro botao--pequeno botao--arquivo">
+            Enviar fotos
+            <input type="file" id="f-arquivos" accept="image/jpeg,image/png,image/webp" multiple hidden>
+          </label>
+          <small class="ajuda" id="f-fotos-ajuda">JPG, PNG ou WebP, até 5 MB cada.</small>
+        </fieldset>
+
+        <label class="check">
+          <input type="checkbox" id="f-ativo" checked>
+          <span>Visível na loja</span>
+        </label>
+
+        <ul class="erros" id="form-erros" role="alert" hidden></ul>
+
+        <div class="botoes">
+          <button type="submit" class="botao" id="btn-salvar">Salvar</button>
+          <button type="button" class="botao botao--claro" id="btn-cancelar">Cancelar</button>
+          <button type="button" class="link link--perigo" id="btn-excluir" hidden>Excluir produto</button>
+        </div>
+      </form>
+    </section>
+
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

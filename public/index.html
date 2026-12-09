@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>KAFKA-use.kafka</title>
+
+  <link rel="icon" type="image/png" href="img/WhatsApp_Image_2026-11-17_at_14.25.12-removebg-preview.png">
+
+  <!-- Fontes (uma única chamada) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <link rel="preload" as="image" href="img/kafka.jpg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <main>
+
+    <!-- ===== HERO ===== -->
+    <section class="main">
+
+      <!-- Topo: header + faixa de aviso (ficam sobre o degradê escuro) -->
+      <div class="topo">
+        <header class="header">
+          <button type="button" class="header__carrinho" aria-controls="carrinho" aria-expanded="false" data-abrir-carrinho>Carrinho<sup data-carrinho-qtd>0</sup></button>
+          <a href="#" class="header__logo">kafka</a>
+          <button type="button" class="header__menu" aria-controls="menu" aria-expanded="false" data-abrir-menu>Menu</button>
+        </header>
+
+        <!-- Faixa de texto corrida: troque os textos à vontade -->
+        <div class="aviso" aria-label="Avisos">
+          <div class="aviso__trilho">
+            <div class="aviso__grupo">
+            <span>Nova coleção: use.kafka</span>
+            <span>Feminino e masculino: já disponíveis</span>
+            <span>Frete grátis acima de R$ 500</span>
+            </div>
+            <div class="aviso__grupo" aria-hidden="true">
+            <span>Nova coleção: use.kafka</span>
+            <span>Feminino e masculino: já disponíveis</span>
+            <span>Frete grátis acima de R$ 500</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Título grande + link da loja -->
+      <div class="hero">
+        <h1>KAFKA</h1>
+        <a href="#catalogo" class="loja">Loja</a>
+      </div>
+
+    </section>
+
+    <!-- ===== CATÁLOGO (os cards são criados pelo js/index.js a partir do js/produtos.js) ===== -->
+    <section class="catalogo" id="catalogo">
+      <div id="grade-produtos"></div>
+    </section>
+
+  </main>
+
+  <!-- ===== Menu lateral ===== -->
+  <div class="menu-overlay" data-fechar-menu hidden></div>
+
+  <aside class="menu" id="menu" aria-label="Menu principal" aria-hidden="true">
+    <div class="menu__topo">
+      <button type="button" class="menu__fechar" aria-label="Fechar menu" data-fechar-menu>×</button>
+      <a href="#" class="menu__pesquisar">Pesquisar</a>
+    </div>
+
+    <nav class="menu__nav">
+      <ul>
+        <li><a href="#">Novo</a></li>
+        <li><a href="#">Jeans</a></li>
+        <li><a href="#">Suores</a></li>
+        <li><a href="#">Roupa de frio</a></li>
+        <li><a href="#">Tops</a></li>
+        <li><a href="#">Chapéus</a></li>
+        <li><a href="#">Calças</a></li>
+        <li><a href="#">Shorts</a></li>
+        <li><a href="#">Crianças</a></li>
+        <li><a href="#">Roupas íntimas</a></li>
+        <li><a href="#">Acessórios</a></li>
+        <li><a href="#">Estilo de vida</a></li>
+        <li><a href="#">Calçados</a></li>
+        <li><a href="#">Todos</a></li>
+      </ul>
+    </nav>
+
+    <div class="menu__colab">
+      <a href="#">Colaborações</a>
+    </div>
+
+    <div class="menu__rodape">
+      <button type="button" class="menu__moeda">BRL / R$ <span aria-hidden="true">⌄</span></button>
+    </div>
+  </aside>
+
+  <!-- ===== Painel "Adicionar ao carrinho" (escolher o tamanho) ===== -->
+  <div class="rapida-overlay" data-fechar-rapida hidden></div>
+
+  <aside class="rapida" id="rapida" role="dialog" aria-modal="true" aria-labelledby="rapida-titulo" aria-hidden="true">
+    <header class="rapida__topo">
+      <span class="rapida__rotulo">Adição rápida</span>
+      <button type="button" class="rapida__fechar" data-fechar-rapida>Fechar</button>
+    </header>
+
+    <div class="rapida__corpo">
+      <div class="rapida__cabecalho">
+        <h2 class="rapida__titulo" id="rapida-titulo"></h2>
+        <p class="rapida__preco"></p>
+      </div>
+
+      <div class="rapida__midia">
+        <div class="rapida__img" role="img" aria-label=""></div>
+      </div>
+
+      <div class="rapida__tamanhos">
+        <div class="rapida__tamanhos-topo">
+          <span>Tamanho:</span>
+        </div>
+        <ul class="rapida__lista"></ul>
+      </div>
+
+      <p class="rapida__aviso" role="alert" hidden>Selecione um tamanho</p>
+      <button type="button" class="rapida__acao">Adicionar ao carrinho</button>
+    </div>
+  </aside>
+
+  <!-- 1) dados  2) carrinho (cria a gaveta)  3) menu + grade + painel -->
+  <script src="js/config.js"></script>
+  <script src="js/produtos.js"></script>
+  <script src="js/carrinho.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>

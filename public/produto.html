@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>KAFKA</title>
+
+  <link rel="icon" type="image/png" href="img/WhatsApp_Image_2026-11-17_at_14.25.12-removebg-preview.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+
+  <!-- Todo o estilo da loja (inclusive desta página) está no style.css -->
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body class="pagina-produto">
+
+  <!-- ===== Header (o mesmo da loja) ===== -->
+  <div class="topo">
+    <header class="header">
+      <button type="button" class="header__carrinho" aria-controls="carrinho" aria-expanded="false" data-abrir-carrinho>Carrinho<sup data-carrinho-qtd>0</sup></button>
+      <a href="index.html" class="header__logo">kafka</a>
+      <button type="button" class="header__menu" aria-controls="menu" aria-expanded="false" data-abrir-menu>Menu</button>
+    </header>
+  </div>
+
+  <main>
+
+    <!-- ===== Produto (preenchido pelo JavaScript) ===== -->
+    <section class="produto" id="produto" hidden>
+
+      <div class="produto__detalhes">
+        <div class="abas" role="tablist">
+          <button type="button" class="aba is-ativa" data-aba="detalhes">Detalhes</button>
+          <button type="button" class="aba" data-aba="envio">Envio</button>
+          <button type="button" class="aba" data-aba="devolucoes">Devoluções e trocas</button>
+        </div>
+        <div class="aba-texto" id="aba-texto"></div>
+      </div>
+
+      <div class="produto__galeria">
+        <div class="foto-principal" id="foto-principal" role="img" aria-label=""></div>
+        <div class="miniaturas" id="miniaturas"></div>
+      </div>
+
+      <div class="produto__info">
+        <h1 class="produto__nome" id="produto-nome"></h1>
+        <p class="produto__preco" id="produto-preco"></p>
+
+        <div class="produto__cor" id="produto-cor" hidden></div>
+
+        <p class="produto__rotulo">Tamanho</p>
+        <div class="produto__tamanhos" id="produto-tamanhos"></div>
+
+        <p class="produto__aviso" id="produto-aviso" role="alert" hidden>Selecione um tamanho</p>
+        <button type="button" class="produto__acao" id="produto-acao">Adicionar ao carrinho</button>
+      </div>
+
+    </section>
+
+    <!-- ===== Produto não encontrado ===== -->
+    <section class="nao-encontrado" id="nao-encontrado" hidden>
+      <p>Produto não encontrado</p>
+      <a href="index.html#catalogo" class="botao-voltar">Voltar para a loja</a>
+    </section>
+
+    <!-- ===== Você também pode gostar ===== -->
+    <section class="catalogo relacionados" id="relacionados" hidden>
+      <h2 class="relacionados__titulo">Você também pode gostar</h2>
+      <ul class="grade" id="relacionados-grade"></ul>
+    </section>
+
+  </main>
+
+  <!-- ===== Rodapé ===== -->
+  <footer class="rodape">
+    <span>© 2026 KAFKA</span>
+    <nav aria-label="Rodapé">
+      <a href="#">Contato</a>
+      <a href="#">Envio</a>
+      <a href="#">Trocas e devoluções</a>
+      <a href="#">Instagram</a>
+    </nav>
+  </footer>
+
+  <!-- ===== Menu lateral ===== -->
+  <div class="menu-overlay" data-fechar-menu hidden></div>
+
+  <aside class="menu" id="menu" aria-label="Menu principal" aria-hidden="true">
+    <div class="menu__topo">
+      <button type="button" class="menu__fechar" aria-label="Fechar menu" data-fechar-menu>×</button>
+      <a href="#" class="menu__pesquisar">Pesquisar</a>
+    </div>
+
+    <nav class="menu__nav">
+      <ul>
+        <li><a href="#">Novo</a></li>
+        <li><a href="#">Jeans</a></li>
+        <li><a href="#">Suores</a></li>
+        <li><a href="#">Roupa de frio</a></li>
+        <li><a href="#">Tops</a></li>
+        <li><a href="#">Chapéus</a></li>
+        <li><a href="#">Calças</a></li>
+        <li><a href="#">Shorts</a></li>
+        <li><a href="#">Crianças</a></li>
+        <li><a href="#">Roupas íntimas</a></li>
+        <li><a href="#">Acessórios</a></li>
+        <li><a href="#">Estilo de vida</a></li>
+        <li><a href="#">Calçados</a></li>
+        <li><a href="#">Todos</a></li>
+      </ul>
+    </nav>
+
+    <div class="menu__colab">
+      <a href="#">Colaborações</a>
+    </div>
+
+    <div class="menu__rodape">
+      <button type="button" class="menu__moeda">BRL / R$ <span aria-hidden="true">⌄</span></button>
+    </div>
+  </aside>
+
+  <!-- 1) dados  2) carrinho (cria a gaveta)  3) menu lateral  4) esta página -->
+  <script src="js/config.js"></script>
+  <script src="js/produtos.js"></script>
+  <script src="js/carrinho.js"></script>
+  <script src="js/index.js"></script>
+
+  <script>
+    produtosPronto.then(() => {
+      const $ = (seletor) => document.querySelector(seletor);
+
+      // transforma "linha 1\nlinha 2" em <p>linha 1</p><p>linha 2</p>
+      const paragrafos = (texto) =>
+        texto.split('\n').filter(Boolean).map((l) => `<p>${escapar(l)}</p>`).join('');
+
+      /* ---------- 1) lê o id da URL e procura o produto ---------- */
+      const id      = new URLSearchParams(location.search).get('id');
+      const produto = buscarProduto(id);
+
+      if (!produto) {
+        $('#nao-encontrado').hidden = false;
+        document.title = 'Produto não encontrado — KAFKA';
+        return;
+      }
+
+      document.title = `${produto.nome} — KAFKA`;
+      $('#produto').hidden = false;
+
+      /* ---------- 2) nome e preço ---------- */
+      $('#produto-nome').textContent = produto.nome;
+
+      const preco = $('#produto-preco');
+      preco.textContent = formatarPreco(produto.preco);
+      if (produto.precoAntigo) {
+        const antigo = document.createElement('s');
+        antigo.textContent = formatarPreco(produto.precoAntigo);
+        preco.append(antigo);
+      }
+
+      /* ---------- 3) cores (só informativo) ---------- */
+      if (produto.cores && produto.cores.length) {
+        const caixa = $('#produto-cor');
+        caixa.hidden = false;
+        caixa.innerHTML = 'Cor ' + produto.cores
+          .map((c) => `<span><i style="background:${escapar(c.hex)}"></i>${escapar(c.nome)}</span>`)
+          .join('');
+      }
+
+      /* ---------- 4) fotos: principal + miniaturas ---------- */
+      const fotoPrincipal = $('#foto-principal');
+      const miniaturas    = $('#miniaturas');
+
+      function mostrarFoto(indice) {
+        fotoPrincipal.style.backgroundImage = `url(${JSON.stringify(produto.fotos[indice])})`;
+        fotoPrincipal.setAttribute('aria-label', `${produto.nome} — foto ${indice + 1}`);
+        miniaturas.querySelectorAll('.miniatura').forEach((m, i) => {
+          m.classList.toggle('is-ativa', i === indice);
+          m.setAttribute('aria-pressed', String(i === indice));
+        });
+      }
+
+      produto.fotos.forEach((src, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'miniatura';
+        b.style.backgroundImage = `url(${JSON.stringify(src)})`;
+        b.setAttribute('aria-label', `Ver foto ${i + 1}`);
+        b.addEventListener('click', () => mostrarFoto(i));
+        miniaturas.append(b);
+      });
+
+      miniaturas.hidden = produto.fotos.length < 2;   // 1 foto só: sem miniaturas
+      mostrarFoto(0);
+
+      /* ---------- 5) tamanhos + adicionar ao carrinho ---------- */
+      const caixaTamanhos = $('#produto-tamanhos');
+      const aviso         = $('#produto-aviso');
+      const acao          = $('#produto-acao');
+      let tamanhoEscolhido = null;
+
+      produto.tamanhos.forEach((t) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'produto__tamanho';
+        b.textContent = t;
+        b.setAttribute('aria-pressed', 'false');
+        b.addEventListener('click', () => {
+          tamanhoEscolhido = t;
+          caixaTamanhos.querySelectorAll('.produto__tamanho').forEach((x) => {
+            const ativo = x === b;
+            x.classList.toggle('is-ativo', ativo);
+            x.setAttribute('aria-pressed', String(ativo));
+          });
+          aviso.hidden = true;
+          caixaTamanhos.classList.remove('produto__tamanhos--erro');
+        });
+        caixaTamanhos.append(b);
+      });
+
+      acao.addEventListener('click', () => {
+        if (!tamanhoEscolhido) {                       // sem tamanho: não adiciona
+          aviso.hidden = false;
+          caixaTamanhos.classList.remove('produto__tamanhos--erro');
+          void caixaTamanhos.offsetWidth;               // reinicia a animação
+          caixaTamanhos.classList.add('produto__tamanhos--erro');
+          return;
+        }
+
+        Carrinho.adicionar({
+          id:      produto.id,
+          tamanho: tamanhoEscolhido,
+          nome:    produto.nome,
+          foto:    produto.fotos[0] || '',
+          preco:   produto.preco
+        });
+
+        Carrinho.abrir();                               // mostra o carrinho já com o item
+      });
+
+      /* ---------- 6) abas: Detalhes / Envio / Devoluções ---------- */
+      const textos = {
+        detalhes:   produto.descricao,
+        envio:      INFO_LOJA.envio,
+        devolucoes: INFO_LOJA.devolucoes
+      };
+
+      function mostrarAba(nome) {
+        $('#aba-texto').innerHTML = paragrafos(textos[nome]);
+        document.querySelectorAll('.aba').forEach((a) =>
+          a.classList.toggle('is-ativa', a.dataset.aba === nome));
+      }
+
+      document.querySelectorAll('.aba').forEach((a) =>
+        a.addEventListener('click', () => mostrarAba(a.dataset.aba)));
+      mostrarAba('detalhes');
+
+      /* ---------- 7) "Você também pode gostar" ---------- */
+      const outros = PRODUTOS.filter((p) => p.id !== produto.id).slice(0, 4);
+
+      if (outros.length) {
+        $('#relacionados-grade').innerHTML = outros.map((p) => {
+          const link = `produto.html?id=${encodeURIComponent(p.id)}`;
+          return `
+            <li class="card">
+              <div class="card__midia">
+                <a href="${link}" class="card__img-link" aria-label="Ver ${escapar(p.nome)}">
+                  <div class="card__img card__img--principal" style="background-image:url('${escapar(p.fotos[0] || '')}')"></div>
+                  ${p.fotos[1] ? `<div class="card__img card__img--hover" style="background-image:url('${escapar(p.fotos[1])}')"></div>` : ''}
+                </a>
+              </div>
+              <div class="card__info">
+                <h3 class="card__nome"><a href="${link}">${escapar(p.nome)}</a></h3>
+                <span class="card__preco">${formatarPreco(p.preco)}</span>
+              </div>
+            </li>`;
+        }).join('');
+        $('#relacionados').hidden = false;
+      }
+    }).catch((e) => {
+      console.error(e);
+      const aviso = document.getElementById('nao-encontrado');
+      aviso.querySelector('p').textContent = 'Não foi possível carregar o produto';
+      aviso.hidden = false;
+    });
+  </script>
+</body>
+</html>

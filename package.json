@@ -1,0 +1,22 @@
+{
+  "name": "kafka-api",
+  "version": "1.0.0",
+  "description": "API da loja KAFKA (produtos + painel admin)",
+  "main": "js/server.js",
+  "scripts": {
+    "start": "node js/server.js",
+    "criar-admin": "node js/criarAdmin.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.0",
+    "mysql2": "^3.11.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
