@@ -311,7 +311,7 @@ body.menu-aberto .header {
 
 .grade {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px;
 }
 
@@ -596,14 +596,14 @@ body.menu-aberto .header {
 /* Tablet */
 @media (max-width: 1024px) {
   .grade {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3,minmax(0, 1fr));
   }
 }
 
 /* Celular */
 @media (max-width: 768px) {
   .grade {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 
