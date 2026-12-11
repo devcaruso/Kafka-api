@@ -386,14 +386,14 @@ body.menu-aberto .header {
     "cores .";
   column-gap: 16px;
   row-gap: 2px;
-  padding: 12px 12px 28px;
+  padding: 4px 12px 28px;
 }
 
 .card__nome {
   grid-area: nome;
   font-size: 10px;
   font-weight: 700;
-  line-height: 0.5;
+  line-height: 1.3;
 }
 
 .card__preco {
