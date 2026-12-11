@@ -391,7 +391,7 @@ body.menu-aberto .header {
 
 .card__nome {
   grid-area: nome;
-  margin-top: -5px;
+  margin-top: -3px;
   font-size: 10px;
   font-weight: 700;
   line-height: 1.3;
