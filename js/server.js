@@ -72,6 +72,7 @@ const paraProduto = (r) => ({
   tamanhos:    lerJson(r.tamanhos),
   cores:       lerJson(r.cores),
   fotos:       lerJson(r.fotos),
+  categoria:   r.categoria ?? null,
   ativo:       Boolean(r.ativo)
 });
 
@@ -154,7 +155,7 @@ function exigirAdmin(req, res, next) {
 const COLUNAS_ESCRITA = (d) => [
   d.nome, d.preco, d.precoAntigo, d.descricao,
   JSON.stringify(d.tamanhos), JSON.stringify(d.cores), JSON.stringify(d.fotos),
-  d.ativo ? 1 : 0
+  d.ativo ? 1 : 0, d.categoria
 ];
 
 app.get('/api/admin/produtos', exigirAdmin, rota(async (req, res) => {
@@ -168,8 +169,8 @@ app.post('/api/admin/produtos', exigirAdmin, rota(async (req, res) => {
 
   try {
     await pool.execute(
-      `INSERT INTO produtos (nome, preco, preco_antigo, descricao, tamanhos, cores, fotos, ativo, id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO produtos (nome, preco, preco_antigo, descricao, tamanhos, cores, fotos, ativo, categoria, id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [...COLUNAS_ESCRITA(dados), dados.id]
     );
   } catch (e) {
@@ -190,7 +191,7 @@ app.put('/api/admin/produtos/:id', exigirAdmin, rota(async (req, res) => {
 
   await pool.execute(
     `UPDATE produtos
-        SET nome = ?, preco = ?, preco_antigo = ?, descricao = ?, tamanhos = ?, cores = ?, fotos = ?, ativo = ?
+        SET nome = ?, preco = ?, preco_antigo = ?, descricao = ?, tamanhos = ?, cores = ?, fotos = ?, ativo = ?, categoria = ?
       WHERE id = ?`,
     [...COLUNAS_ESCRITA(dados), req.params.id]
   );
@@ -246,7 +247,18 @@ app.use((err, req, res, next) => {                                   // eslint-d
 });
 
 /* ---------- inicia ---------- */
+// Bancos criados antes das categorias não têm a coluna: cria sozinha (e ignora se já existir)
+async function garantirColunaCategoria() {
+  try {
+    await pool.query('ALTER TABLE produtos ADD COLUMN categoria VARCHAR(40) NULL');
+    console.log('Coluna "categoria" criada na tabela produtos.');
+  } catch (e) {
+    if (e.code !== 'ER_DUP_FIELDNAME') throw e;
+  }
+}
+
 pool.query('SELECT 1')
+  .then(garantirColunaCategoria)
   .then(() => {
     app.listen(Number(PORT), () => {
       console.log(`API da KAFKA rodando em http://localhost:${PORT}`);

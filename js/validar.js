@@ -7,6 +7,7 @@ const REGEX_ID      = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REGEX_FOTO    = /^(?:\/uploads\/[A-Za-z0-9._-]+|img\/[A-Za-z0-9._\/-]+)$/;   // enviada pelo painel OU da pasta img/ do site
 const REGEX_TAMANHO = /^[A-Za-z0-9]{1,6}$/;
 const REGEX_HEX     = /^#[0-9a-fA-F]{6}$/;
+const REGEX_CATEGORIA = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;   // ex.: camisas, calcas (a lista fica em public/js/config.js)
 
 // "Camiseta Preta Básica!" → "camiseta-preta-basica"
 function gerarSlug(texto) {
@@ -72,9 +73,17 @@ function validarProduto(corpo, { criando }) {
     fotos = [];
   }
 
+  // categoria é opcional: vazio = "sem categoria"
+  let categoria = String(b.categoria ?? '').trim();
+  if (!categoria) categoria = null;
+  else if (categoria.length > 40 || !REGEX_CATEGORIA.test(categoria)) {
+    erros.push('Categoria inválida');
+    categoria = null;
+  }
+
   const ativo = b.ativo === undefined ? true : b.ativo === true || b.ativo === 1;
 
-  return { erros, dados: { id, nome, preco, precoAntigo, descricao, tamanhos, cores, fotos, ativo } };
+  return { erros, dados: { id, nome, preco, precoAntigo, descricao, tamanhos, cores, fotos, categoria, ativo } };
 }
 
 module.exports = { validarProduto, gerarSlug };

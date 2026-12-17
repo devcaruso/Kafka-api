@@ -68,13 +68,51 @@ function cardHTML(p) {
     </li>`;
 }
 
+/* ================================================
+   Lista de categorias do menu lateral
+   (gerada a partir de CATEGORIAS, em config.js — vale para index e produto)
+   ================================================ */
+function montarMenu() {
+  const lista = document.querySelector('.menu__nav ul');
+  if (!lista) return;
+
+  const naLoja = Boolean(document.getElementById('grade-produtos'));
+  const atual  = new URLSearchParams(location.search).get('categoria');
+
+  const itens = [
+    ...CATEGORIAS.map((c) => ({ id: c.id, nome: c.nome, href: `index.html?categoria=${encodeURIComponent(c.id)}#catalogo` })),
+    { id: null, nome: 'Todos', href: 'index.html#catalogo' }
+  ];
+
+  lista.innerHTML = itens.map((i) => {
+    const ativo = naLoja && (i.id === null ? !atual : i.id === atual);
+    return `<li><a href="${i.href}"${ativo ? ' class="is-ativo" aria-current="page"' : ''}>${escapar(i.nome)}</a></li>`;
+  }).join('');
+}
+
+montarMenu();
+
 function renderizarGrade() {
   const alvo = document.getElementById('grade-produtos');
   if (!alvo) return;
 
-  alvo.innerHTML = PRODUTOS.length
-    ? `<ul class="grade">${PRODUTOS.map(cardHTML).join('')}</ul>`
-    : '<p class="grade-vazia">Nenhum produto cadastrado</p>';
+  const categoria = new URLSearchParams(location.search).get('categoria');           // ?categoria=camisas
+  const lista     = categoria ? PRODUTOS.filter((p) => p.categoria === categoria) : PRODUTOS;
+
+  const titulo = categoria ? `
+    <div class="catalogo__topo">
+      <h2 class="catalogo__titulo">${escapar(nomeCategoria(categoria) || categoria)}</h2>
+      <a href="index.html#catalogo" class="catalogo__todos">Ver todos</a>
+    </div>` : '';
+
+  const vazio = categoria ? 'Nenhum produto nesta categoria' : 'Nenhum produto cadastrado';
+
+  alvo.innerHTML = titulo + (lista.length
+    ? `<ul class="grade">${lista.map(cardHTML).join('')}</ul>`
+    : `<p class="grade-vazia">${vazio}</p>`);
+
+  // veio de um link com #catalogo (menu): a grade acabou de aparecer, então rola até ela
+  if (location.hash === '#catalogo') document.getElementById('catalogo').scrollIntoView();
 }
 
 // espera os produtos chegarem da API e desenha a grade

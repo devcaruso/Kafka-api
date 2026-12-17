@@ -126,6 +126,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .campo input[type="text"],
 .campo input[type="email"],
 .campo input[type="password"],
+.campo select,
 .campo textarea {
   width: 100%;
   padding: 12px;
@@ -139,6 +140,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 
 .campo input:focus,
+.campo select:focus,
 .campo textarea:focus { border-color: #111; box-shadow: 0 0 0 1px #111; }
 
 .campo textarea { resize: vertical; }

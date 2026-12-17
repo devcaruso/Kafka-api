@@ -142,7 +142,8 @@
     }
 
     produtos.forEach((p) => {
-      const info = el('p', { classe: 'item__info' }, `${preco(p.preco)} · ${p.tamanhos.join(', ')}`);
+      const categoriaTxt = p.categoria ? (nomeCategoria(p.categoria) || p.categoria) : 'Sem categoria';
+      const info = el('p', { classe: 'item__info' }, `${preco(p.preco)} · ${categoriaTxt} · ${p.tamanhos.join(', ')}`);
       const nome = el('p', { classe: 'item__nome' }, p.nome);
       if (!p.ativo) nome.append(el('span', { classe: 'etiqueta' }, 'Oculto'));
 
@@ -156,6 +157,16 @@
       ));
     });
   }
+
+  // seletor de categoria (as opções vêm de CATEGORIAS, em config.js)
+  const campoCategoria = el('div', { classe: 'campo' },
+    el('label', { htmlFor: 'f-categoria' }, 'Categoria'),
+    el('select', { id: 'f-categoria' },
+      el('option', { value: '' }, 'Sem categoria'),
+      CATEGORIAS.map((c) => el('option', { value: c.id }, c.nome))
+    )
+  );
+  $('#f-tamanhos').closest('fieldset').before(campoCategoria);
 
   $('#btn-novo').addEventListener('click', () => abrirForm(null));
 
@@ -192,6 +203,12 @@
     $('#f-preco-antigo').value   = p && p.precoAntigo ? Number(p.precoAntigo).toFixed(2).replace('.', ',') : '';
     $('#f-descricao').value      = p ? p.descricao : '';
     $('#f-ativo').checked        = p ? p.ativo : true;
+    const sel = $('#f-categoria');
+    [...sel.querySelectorAll('option[data-extra]')].forEach((o) => o.remove());
+    if (p && p.categoria && !CATEGORIAS.some((c) => c.id === p.categoria)) {
+      sel.append(el('option', { value: p.categoria, 'data-extra': '1' }, p.categoria));   // categoria antiga que não está mais na lista
+    }
+    sel.value = p && p.categoria ? p.categoria : '';
     $('#btn-excluir').hidden     = !p;
     $('#btn-salvar').disabled    = false;
 
@@ -286,6 +303,7 @@
       tamanhos:    [...document.querySelectorAll('#f-tamanhos input:checked')].map((i) => i.value),
       cores:       cores.filter((c) => c.nome.trim()),     // linha de cor sem nome é ignorada
       fotos,
+      categoria:   $('#f-categoria').value,
       ativo:       $('#f-ativo').checked
     };
 
