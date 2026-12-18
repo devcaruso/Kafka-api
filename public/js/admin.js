@@ -5,7 +5,7 @@
 (() => {
   const $ = (seletor) => document.querySelector(seletor);
 
-  const TAMANHOS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+  const TAMANHOS = ['P', 'M', 'G', 'GG'];
   const CHAVE_TOKEN = 'kafka:admin-token';        // fica só nesta aba (some ao fechar)
 
   let token       = sessionStorage.getItem(CHAVE_TOKEN);
