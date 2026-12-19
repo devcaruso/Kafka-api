@@ -17,32 +17,7 @@ a { color: inherit; }
 ul { list-style: none; margin: 0; padding: 0; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 
-/* ---------- topo ---------- */
-.topo {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: calc(14px + env(safe-area-inset-top, 0px)) 20px 14px;
-  background: #fff;
-  border-bottom: 1px solid #e6e6e6;
-}
-
-.topo__logo {
-  font-family: "Archivo Black", sans-serif;
-  font-size: 20px;
-}
-
-.topo__logo small {
-  font-family: "Archivo", sans-serif;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #777;
-}
-
-.topo__acoes { display: flex; gap: 20px; }
-
+/* ---------- links ---------- */
 .link {
   font-size: 12px;
   font-weight: 700;
@@ -285,4 +260,224 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .linha-2 { grid-template-columns: 1fr; gap: 0; }
   .caixa { padding: 18px; }
   .botoes .botao { flex: 1; }
+}
+
+
+/* =====================================================
+   MENU LATERAL + ESTRUTURA DO PAINEL
+   ===================================================== */
+.app {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app--login { grid-template-columns: minmax(0, 1fr); }
+.app--login .lateral,
+.app--login .barra-topo { display: none; }
+
+.principal { min-width: 0; }
+
+/* ---------- menu lateral ---------- */
+.lateral {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px;
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid #e6e6e6;
+}
+
+.lateral__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 18px;
+}
+
+.lateral__logo {
+  font-family: "Archivo Black", sans-serif;
+  font-size: 20px;
+  text-decoration: none;
+}
+
+.lateral__logo small {
+  font-family: "Archivo", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #777;
+}
+
+.lateral__recolher,
+.barra-topo__menu {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: #555;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+}
+
+.lateral__recolher:hover,
+.barra-topo__menu:hover { background: #f7f6f3; color: #111; }
+
+.lateral__loja {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 10px;
+  background: #f7f6f3;
+  border-radius: 10px;
+}
+
+.lateral__inicial {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  font-family: "Archivo Black", sans-serif;
+  font-size: 14px;
+  color: #fff;
+  background: #111;
+  border-radius: 8px;
+}
+
+.lateral__loja div { min-width: 0; }
+.lateral__loja strong { display: block; font-size: 13px; }
+
+.lateral__loja small {
+  display: block;
+  overflow: hidden;
+  font-size: 11px;
+  color: #777;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lateral__nav,
+.lateral__rodape { display: grid; gap: 4px; }
+
+.lateral__rodape {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid #efefef;
+}
+
+.lateral__link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  color: #555;
+  border-radius: 10px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.icone {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lateral__link:hover { color: #111; background: #f7f6f3; }
+
+/* seção aberta: fundo suave + barrinha preta na direita */
+.lateral__link[aria-current="page"] { color: #111; background: #efeeea; }
+
+.lateral__link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 3px;
+  height: 55%;
+  background: #111;
+  border-radius: 3px 0 0 3px;
+  transform: translateY(-50%);
+}
+
+.lateral a:focus-visible,
+.lateral button:focus-visible,
+.barra-topo__menu:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+
+/* ---------- barra de cima (celular) ---------- */
+.barra-topo { display: none; }
+
+.lateral-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- computador: menu recolhido (só ícones) ---------- */
+@media (min-width: 861px) {
+  .app--recolhida { grid-template-columns: 76px minmax(0, 1fr); }
+
+  .app--recolhida .lateral { padding-inline: 10px; }
+  .app--recolhida .lateral__topo { justify-content: center; padding-inline: 0; }
+  .app--recolhida .lateral__logo,
+  .app--recolhida .lateral__loja div,
+  .app--recolhida .lateral__link span { display: none; }
+  .app--recolhida .lateral__loja { justify-content: center; padding: 8px 0; background: none; }
+  .app--recolhida .lateral__link { justify-content: center; padding-inline: 0; }
+  .app--recolhida .lateral__recolher .icone { transform: scaleX(-1); }
+}
+
+/* ---------- celular: o menu vira uma gaveta ---------- */
+@media (max-width: 860px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+
+  .lateral {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 50;
+    width: min(84vw, 300px);
+    visibility: hidden;                         /* fechado: fora da tela e fora do teclado */
+    transform: translateX(-100%);
+    transition: transform 0.25s ease, visibility 0s 0.25s;
+  }
+
+  .app--lateral-aberta .lateral {
+    visibility: visible;
+    transform: translateX(0);
+    transition: transform 0.25s ease, visibility 0s;
+  }
+
+  .lateral__recolher { display: none; }
+
+  .barra-topo {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+    background: #fff;
+    border-bottom: 1px solid #e6e6e6;
+  }
+
+  .barra-topo__titulo { font-size: 14px; font-weight: 800; }
 }

@@ -5,7 +5,7 @@
 (() => {
   const $ = (seletor) => document.querySelector(seletor);
 
-  const TAMANHOS = ['P', 'M', 'G', 'GG'];
+  const TAMANHOS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
   const CHAVE_TOKEN = 'kafka:admin-token';        // fica só nesta aba (some ao fechar)
 
   let token       = sessionStorage.getItem(CHAVE_TOKEN);
@@ -44,10 +44,74 @@
     return e;
   }
 
-  function mostrarTela(nome) {
-    ['login', 'lista', 'form'].forEach((t) => { $(`#tela-${t}`).hidden = t !== nome; });
-    $('#btn-sair').hidden = nome === 'login';
+  /* ---------- seções do menu lateral (Produtos, Pedidos, Faturamento) ---------- */
+  const SECOES = {
+    produtos:    'Produtos',
+    pedidos:     'Pedidos',
+    faturamento: 'Faturamento'
+  };
+
+  let secao         = 'produtos';   // seção aberta no menu
+  let telaProdutos  = 'lista';      // dentro de Produtos: 'lista' ou 'form'
+  let formSujo      = false;        // o formulário tem alterações ainda não salvas?
+
+  const secaoDoHash = () => {
+    const h = location.hash.slice(1);
+    return SECOES[h] ? h : 'produtos';
+  };
+
+  // mostra só o que deve aparecer agora e marca o item ativo do menu
+  function atualizarSecoes() {
+    const emLogin = !$('#tela-login').hidden;
+    $('#tela-lista').hidden       = emLogin || secao !== 'produtos' || telaProdutos !== 'lista';
+    $('#tela-form').hidden        = emLogin || secao !== 'produtos' || telaProdutos !== 'form';
+    $('#sec-pedidos').hidden      = emLogin || secao !== 'pedidos';
+    $('#sec-faturamento').hidden  = emLogin || secao !== 'faturamento';
+
+    document.querySelectorAll('.lateral__link[data-secao]').forEach((a) => {
+      if (a.dataset.secao === secao) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
+    });
+    $('#titulo-secao').textContent = SECOES[secao];
+  }
+
+  function irParaSecao(nome) {
+    if (secao === 'produtos' && nome !== 'produtos' && telaProdutos === 'form') {
+      telaProdutos = 'lista';          // saiu do formulário: ao voltar, aparece a lista
+      formSujo = false;
+    }
+    secao = nome;
+    if (location.hash !== '#' + nome) history.replaceState(null, '', '#' + nome);
+    atualizarSecoes();
+    fecharLateral();
     window.scrollTo(0, 0);
+  }
+
+  function mostrarTela(nome) {            // 'login' | 'lista' | 'form'
+    const emLogin = nome === 'login';
+    $('#app').classList.toggle('app--login', emLogin);
+    $('#tela-login').hidden = !emLogin;
+
+    if (emLogin) {
+      atualizarSecoes();
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    telaProdutos = nome;
+    if (nome === 'lista') formSujo = false;
+    $('#admin-email').textContent = emailDoToken();
+    irParaSecao('produtos');
+  }
+
+  // o e-mail vem dentro do token (só para mostrar; quem confere é a API)
+  function emailDoToken() {
+    try {
+      const corpo = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+      return JSON.parse(atob(corpo)).email || '';
+    } catch {
+      return '';
+    }
   }
 
   /* ---------- chamadas à API ---------- */
@@ -223,6 +287,7 @@
     cores = p ? p.cores.map((c) => ({ ...c })) : [];
     renderFotos();
     renderCores();
+    formSujo = false;
     mostrarTela('form');
   }
 
@@ -325,7 +390,70 @@
     if (p) excluir(p);
   });
 
+  /* ---------- menu lateral: recolher (computador) e gaveta (celular) ---------- */
+  const CHAVE_LATERAL = 'kafka:admin-lateral-recolhida';
+
+  function recolherLateral(recolher) {
+    $('#app').classList.toggle('app--recolhida', recolher);
+    const botao = $('#btn-recolher');
+    botao.setAttribute('aria-expanded', String(!recolher));
+    botao.setAttribute('aria-label', recolher ? 'Expandir menu' : 'Recolher menu');
+  }
+
+  try { recolherLateral(localStorage.getItem(CHAVE_LATERAL) === '1'); } catch { /* sem storage */ }
+
+  $('#btn-recolher').addEventListener('click', () => {
+    const recolher = !$('#app').classList.contains('app--recolhida');
+    recolherLateral(recolher);
+    try { localStorage.setItem(CHAVE_LATERAL, recolher ? '1' : '0'); } catch { /* ignora */ }
+  });
+
+  function abrirLateral() {
+    $('#app').classList.add('app--lateral-aberta');
+    $('#lateral-fundo').hidden = false;
+    $('#btn-menu').setAttribute('aria-expanded', 'true');
+  }
+
+  function fecharLateral() {
+    $('#app').classList.remove('app--lateral-aberta');
+    $('#lateral-fundo').hidden = true;
+    $('#btn-menu').setAttribute('aria-expanded', 'false');
+  }
+
+  $('#btn-menu').addEventListener('click', abrirLateral);
+  $('#lateral-fundo').addEventListener('click', fecharLateral);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharLateral(); });
+
+  // clique num item do menu
+  document.querySelectorAll('.lateral__link[data-secao]').forEach((link) => {
+    link.addEventListener('click', (e) => {
+      const formAberto = secao === 'produtos' && telaProdutos === 'form';
+
+      if (formAberto && formSujo && !confirm('Descartar as alterações deste produto?')) {
+        e.preventDefault();                                   // ficou no formulário
+        return;
+      }
+      if (formAberto && link.dataset.secao === 'produtos') {  // "Produtos" com o formulário aberto = voltar à lista
+        e.preventDefault();
+        abrirLista();
+        return;
+      }
+      fecharLateral();
+    });
+  });
+
+  // botão voltar/avançar do navegador e links com #pedidos, #faturamento...
+  window.addEventListener('hashchange', () => {
+    if (token && secaoDoHash() !== secao) irParaSecao(secaoDoHash());
+  });
+
+  /* ---------- avisa quando o formulário foi alterado ---------- */
+  ['input', 'change'].forEach((tipo) => $('#form-produto').addEventListener(tipo, () => { formSujo = true; }));
+  ['#f-fotos', '#f-cores', '#btn-add-cor'].forEach((seletor) => $(seletor).addEventListener('click', () => { formSujo = true; }));
+
   /* ---------- início ---------- */
-  if (token) abrirLista();
+  const secaoInicial = secaoDoHash();       // ex.: abriu direto em admin.html#pedidos
+
+  if (token) abrirLista().then(() => { if (token) irParaSecao(secaoInicial); });
   else mostrarTela('login');
 })();

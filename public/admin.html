@@ -14,15 +14,65 @@
 </head>
 <body>
 
-  <header class="topo">
-    <span class="topo__logo">kafka <small>admin</small></span>
-    <nav class="topo__acoes">
-      <a href="index.html" class="link">Ver loja</a>
-      <button type="button" class="link" id="btn-sair" hidden>Sair</button>
-    </nav>
-  </header>
+  <div class="app app--login" id="app">
 
-  <main class="conteudo">
+    <!-- ===== Menu lateral ===== -->
+    <aside class="lateral" id="lateral" aria-label="Menu do painel">
+      <div class="lateral__topo">
+        <a href="#produtos" class="lateral__logo">kafka <small>admin</small></a>
+        <button type="button" class="lateral__recolher" id="btn-recolher" aria-label="Recolher menu" aria-expanded="true">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="M15 10l-2 2 2 2"/></svg>
+        </button>
+      </div>
+
+      <div class="lateral__loja">
+        <span class="lateral__inicial">K</span>
+        <div>
+          <strong>Kafka</strong>
+          <small id="admin-email"></small>
+        </div>
+      </div>
+
+      <nav class="lateral__nav" aria-label="Seções">
+        <a href="#produtos" class="lateral__link" data-secao="produtos" title="Produtos">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
+          <span>Produtos</span>
+        </a>
+        <a href="#pedidos" class="lateral__link" data-secao="pedidos" title="Pedidos">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 016 0"/></svg>
+          <span>Pedidos</span>
+        </a>
+        <a href="#faturamento" class="lateral__link" data-secao="faturamento" title="Faturamento">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+          <span>Faturamento</span>
+        </a>
+      </nav>
+
+      <div class="lateral__rodape">
+        <a href="index.html" class="lateral__link" title="Ver loja">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9"/><path d="M4 9a2.67 2.67 0 005.33 0 2.67 2.67 0 005.34 0A2.67 2.67 0 0020 9"/><path d="M5 12v8h14v-8"/></svg>
+          <span>Ver loja</span>
+        </a>
+        <button type="button" class="lateral__link" id="btn-sair" title="Sair">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/></svg>
+          <span>Sair</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="lateral-fundo" id="lateral-fundo" hidden></div>
+
+    <div class="principal">
+
+      <!-- barra de cima (só aparece no celular) -->
+      <header class="barra-topo">
+        <button type="button" class="barra-topo__menu" id="btn-menu" aria-label="Abrir menu" aria-controls="lateral" aria-expanded="false">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <span class="barra-topo__titulo" id="titulo-secao">Produtos</span>
+      </header>
+
+      <main class="conteudo">
 
     <!-- ===== Entrar ===== -->
     <section id="tela-login" class="caixa caixa--estreita" hidden>
@@ -120,7 +170,22 @@
       </form>
     </section>
 
-  </main>
+
+    <!-- ===== Pedidos (próxima etapa) ===== -->
+    <section id="sec-pedidos" class="caixa" hidden>
+      <h1 class="titulo">Pedidos</h1>
+      <p class="aviso">Em breve: aqui ficam os pedidos dos clientes, com os botões para marcar como pago ou cancelar.</p>
+    </section>
+
+    <!-- ===== Faturamento (próxima etapa) ===== -->
+    <section id="sec-faturamento" class="caixa" hidden>
+      <h1 class="titulo">Faturamento</h1>
+      <p class="aviso">Em breve: aqui aparece o total vendido, calculado a partir dos pedidos pagos.</p>
+    </section>
+
+      </main>
+    </div>
+  </div>
 
   <script src="js/config.js"></script>
   <script src="js/admin.js"></script>
