@@ -3,6 +3,8 @@
    Não depende de nada: dá para testar com "node"
    ===================================================== */
 
+const { validarEstoque } = require('./estoque');
+
 const REGEX_ID      = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REGEX_FOTO    = /^(?:\/uploads\/[A-Za-z0-9._-]+|img\/[A-Za-z0-9._\/-]+)$/;   // enviada pelo painel OU da pasta img/ do site
 const REGEX_TAMANHO = /^[A-Za-z0-9]{1,6}$/;
@@ -81,9 +83,13 @@ function validarProduto(corpo, { criando }) {
     categoria = null;
   }
 
+  // estoque por tamanho (opcional): { M: 5, G: "" } — vazio = sem controle
+  const resEstoque = validarEstoque(b.estoque, tamanhos);
+  erros.push(...resEstoque.erros);
+
   const ativo = b.ativo === undefined ? true : b.ativo === true || b.ativo === 1;
 
-  return { erros, dados: { id, nome, preco, precoAntigo, descricao, tamanhos, cores, fotos, categoria, ativo } };
+  return { erros, dados: { id, nome, preco, precoAntigo, descricao, tamanhos, cores, fotos, categoria, ativo, estoque: resEstoque.estoque } };
 }
 
 module.exports = { validarProduto, gerarSlug };

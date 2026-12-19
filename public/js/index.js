@@ -49,16 +49,20 @@ function cardHTML(p) {
   const link   = `produto.html?id=${encodeURIComponent(p.id)}`;
   const fotos  = p.fotos || [];
   const nCores = (p.cores || []).length;
+  const esgotado = Boolean(p.esgotado);
 
   return `
-    <li class="card">
+    <li class="card${esgotado ? ' card--esgotado' : ''}">
       <div class="card__midia">
+        ${esgotado ? '<span class="card__selo">Esgotado</span>' : ''}
         <a href="${link}" class="card__img-link" aria-label="Ver ${escapar(p.nome)}">
           <div class="card__img card__img--principal" style="background-image: url('${escapar(fotos[0] || '')}')"></div>
           ${fotos[1] ? `<div class="card__img card__img--hover" style="background-image: url('${escapar(fotos[1])}')"></div>` : ''}
         </a>
-        <button type="button" class="card__botao" data-abrir-rapida data-id="${escapar(p.id)}"
-                aria-label="Adicionar ${escapar(p.nome)} ao carrinho">Adicionar ao carrinho</button>
+        ${esgotado
+          ? `<button type="button" class="card__botao" disabled aria-label="${escapar(p.nome)} esgotado">Esgotado</button>`
+          : `<button type="button" class="card__botao" data-abrir-rapida data-id="${escapar(p.id)}"
+                aria-label="Adicionar ${escapar(p.nome)} ao carrinho">Adicionar ao carrinho</button>`}
       </div>
       <div class="card__info">
         <h3 class="card__nome"><a href="${link}">${escapar(p.nome)}</a></h3>
@@ -157,6 +161,11 @@ function renderizarGrade() {
       b.textContent = t;
       b.dataset.tamanho = t;
       b.setAttribute('aria-pressed', 'false');
+      if (limiteTamanho(produto, t) <= 0) {           // sem estoque: riscado e desativado
+        b.disabled = true;
+        b.classList.add('is-esgotado');
+        b.title = 'Esgotado';
+      }
       li.append(b);
       lista.append(li);
     });
@@ -179,6 +188,7 @@ function renderizarGrade() {
     ultimoBotao = botao;
     tamanho = null;
     aviso.hidden = true;
+    aviso.textContent = 'Selecione um tamanho';
 
     titulo.textContent = produto.nome;
     preco.textContent  = formatarPreco(produto.preco);
@@ -224,17 +234,24 @@ function renderizarGrade() {
 
   acao.addEventListener('click', () => {
     if (!tamanho) {                       // sem tamanho: não adiciona
+      aviso.textContent = 'Selecione um tamanho';
       aviso.hidden = false;
       return;
     }
 
-    Carrinho.adicionar({
+    const coube = Carrinho.adicionar({
       id:      produto.id,
       tamanho: tamanho,
       nome:    produto.nome,
       foto:    produto.fotos[0] || '',
       preco:   produto.preco
     });
+
+    if (!coube) {                         // já tem o máximo disponível deste tamanho
+      aviso.textContent = 'Você já tem o máximo disponível deste tamanho';
+      aviso.hidden = false;
+      return;
+    }
 
     fechar(false);
     Carrinho.abrir();                     // mostra o carrinho já com o item

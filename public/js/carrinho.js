@@ -14,6 +14,7 @@ const Carrinho = (() => {
 
   let itens = carregar();
   let ultimoFoco = null;
+  let avisos = [];          // recados sobre estoque (mostrados no topo da gaveta até ela fechar)
 
   /* ---------- localStorage ---------- */
   function itemValido(i) {
@@ -44,21 +45,27 @@ const Carrinho = (() => {
   const valorTotal      = () => itens.reduce((soma, i) => soma + i.preco * i.quantidade, 0);
   const achar           = (id, tamanho) => itens.find((i) => i.id === id && i.tamanho === tamanho);
 
+  // máximo que dá para ter deste item (estoque do tamanho, no máximo 10 por compra)
+  const limiteItem = (id, tamanho) => Math.min(MAX_QTD, limiteTamanho(buscarProduto(id), tamanho));
+
   /* ---------- ações ---------- */
+  // devolve false se não coube (esgotado ou já está no máximo disponível)
   function adicionar({ id, tamanho, nome, foto, preco, qtd = 1 }) {
     const existente = achar(id, tamanho);
-    if (existente) {
-      existente.quantidade = Math.min(MAX_QTD, existente.quantidade + qtd);   // mesmo produto + tamanho: soma
-    } else {
-      itens.push({ id, tamanho, quantidade: qtd, nome, foto, preco });
-    }
+    const atual     = existente ? existente.quantidade : 0;
+    const nova      = Math.min(limiteItem(id, tamanho), atual + qtd);
+    if (nova <= atual) return false;
+
+    if (existente) existente.quantidade = nova;                                // mesmo produto + tamanho: soma
+    else           itens.push({ id, tamanho, quantidade: nova, nome, foto, preco });
     atualizar();
+    return true;
   }
 
   function mudarQuantidade(id, tamanho, delta) {
     const item = achar(id, tamanho);
     if (!item) return;
-    item.quantidade = Math.max(1, Math.min(MAX_QTD, item.quantidade + delta));
+    item.quantidade = Math.max(1, Math.min(limiteItem(id, tamanho), item.quantidade + delta));
     atualizar();
   }
 
@@ -75,6 +82,28 @@ const Carrinho = (() => {
   function atualizar() {
     salvar();
     render();
+  }
+
+  /* ---------- confere o estoque (ao abrir o carrinho e o checkout) ----------
+     Ajusta quantidades que passaram do disponível e tira o que esgotou.
+     Devolve a lista de recados (também mostrada na gaveta). */
+  async function conferir({ recarregar = true } = {}) {
+    try { await produtosPronto; } catch { return [...avisos]; }
+    if (recarregar) await atualizarDisponibilidade();
+
+    const novos = [];
+    itens = itens.filter((i) => {
+      const p = buscarProduto(i.id);
+      if (!p) return true;                                   // produto que não está na lista: o servidor confere no pedido
+      const lim = limiteItem(i.id, i.tamanho);
+      if (lim <= 0) { novos.push(`${i.nome} (${i.tamanho}) esgotou e saiu do carrinho`); return false; }
+      if (i.quantidade > lim) { i.quantidade = lim; novos.push(`${i.nome} (${i.tamanho}): quantidade ajustada para ${lim}`); }
+      return true;
+    });
+
+    if (novos.length) { avisos.push(...novos); atualizar(); }
+    else render();
+    return [...avisos];
   }
 
   /* ---------- gaveta (HTML criado aqui) ---------- */
@@ -106,8 +135,10 @@ const Carrinho = (() => {
     totalEl.textContent = formatarPreco(valorTotal());
     finalizar.disabled  = itens.length === 0;
 
+    const recados = avisos.map((a) => `<p class="carrinho__aviso" role="alert">${escapar(a)}</p>`).join('');
+
     if (!itens.length) {
-      corpo.innerHTML = `
+      corpo.innerHTML = recados + `
         <div class="carrinho__vazio">
           <span>Seu carrinho está vazio</span>
           <button type="button" data-fechar-carrinho>Continuar comprando</button>
@@ -115,7 +146,7 @@ const Carrinho = (() => {
       return;
     }
 
-    corpo.innerHTML = itens.map((i) => `
+    corpo.innerHTML = recados + itens.map((i) => `
       <article class="carrinho__item" data-id="${escapar(i.id)}" data-tamanho="${escapar(i.tamanho)}">
         <div class="carrinho__foto" data-foto="${escapar(i.foto)}" role="img" aria-label="${escapar(i.nome)}"></div>
         <div class="carrinho__dados">
@@ -124,8 +155,9 @@ const Carrinho = (() => {
           <div class="carrinho__qtd">
             <button type="button" data-acao="menos" aria-label="Diminuir quantidade" ${i.quantidade <= 1 ? 'disabled' : ''}>−</button>
             <span aria-live="polite">${i.quantidade}</span>
-            <button type="button" data-acao="mais" aria-label="Aumentar quantidade" ${i.quantidade >= MAX_QTD ? 'disabled' : ''}>+</button>
+            <button type="button" data-acao="mais" aria-label="Aumentar quantidade" ${i.quantidade >= limiteItem(i.id, i.tamanho) ? 'disabled' : ''}>+</button>
           </div>
+          ${i.quantidade >= limiteItem(i.id, i.tamanho) ? '<p class="carrinho__limite">Máximo disponível</p>' : ''}
         </div>
         <div class="carrinho__lado">
           <span class="carrinho__preco">${formatarPreco(i.preco * i.quantidade)}</span>
@@ -155,9 +187,12 @@ const Carrinho = (() => {
     document.body.classList.add('carrinho-aberto');
     document.querySelectorAll('[data-abrir-carrinho]').forEach((b) => b.setAttribute('aria-expanded', 'true'));
     painel.querySelector('.carrinho__fechar').focus();
+    conferir();                                   // reconfere o estoque (e redesenha se algo mudou)
   }
 
   function fechar() {
+    avisos = [];
+    corpo.querySelectorAll('.carrinho__aviso').forEach((a) => a.remove());
     painel.classList.remove('is-aberto');
     painel.setAttribute('aria-hidden', 'true');
     overlay.hidden = true;
@@ -215,9 +250,11 @@ const Carrinho = (() => {
 
   // ao carregar a página: reconstrói o carrinho a partir do localStorage
   render();
+  conferir({ recarregar: false }).catch(() => {});   // os produtos acabaram de chegar: só ajusta o que já passou do estoque
 
   return {
     adicionar,
+    conferir,
     abrir,
     fechar,
     limpar,

@@ -481,3 +481,17 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
   .barra-topo__titulo { font-size: 14px; font-weight: 800; }
 }
+
+/* ---------- Estoque por tamanho ---------- */
+.tamanhos { gap: 12px; }
+.tamanho-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tamanho-qtd {
+  width: 112px;
+  padding: 9px 10px;
+  font-size: 13px;
+  border: 1px solid #cfcfcf;
+  border-radius: 6px;
+  background: #fff;
+}
+.tamanho-qtd:disabled { opacity: 0.45; }
+.tamanho-reservado { font-size: 11px; color: #777; }

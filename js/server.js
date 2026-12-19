@@ -1,6 +1,7 @@
 /* =====================================================
    API da loja KAFKA
-   - GET  /api/produtos                  (público)  lista os produtos ativos
+   - GET  /api/produtos                  (público)  lista os produtos ativos (com disponibilidade por tamanho)
+   - GET  /api/disponibilidade           (público)  só a disponibilidade por tamanho (para reconferir o carrinho)
    - POST /api/login                     entra no painel
    - GET/POST/PUT/DELETE /api/admin/produtos   (só admin)
    - POST /api/admin/upload              (só admin) envia fotos
@@ -19,6 +20,7 @@ const fs      = require('fs');
 const crypto  = require('crypto');
 
 const { validarProduto } = require('./validar');
+const E = require('./estoque');
 
 /* ---------- configuração (.env) ---------- */
 const {
@@ -79,6 +81,76 @@ const paraProduto = (r) => ({
 // roteia funções async para o tratador de erros
 const rota = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
+/* ---------- estoque por tamanho ---------- */
+// devolve { idDoProduto: { M: { quantidade, reservado } } } para os produtos pedidos
+async function carregarEstoque(ids) {
+  const porProduto = {};
+  if (!ids.length) return porProduto;
+  const [linhas] = await pool.query(
+    'SELECT produto_id, tamanho, quantidade, reservado FROM estoque WHERE produto_id IN (?)', [ids]);
+  linhas.forEach((l) => {
+    (porProduto[l.produto_id] = porProduto[l.produto_id] || []).push(l);
+  });
+  Object.keys(porProduto).forEach((id) => { porProduto[id] = E.mapaEstoque(porProduto[id]); });
+  return porProduto;
+}
+
+// público: só disponibilidade (sem números exatos)
+async function comDisponibilidade(linhas) {
+  const estoque = await carregarEstoque(linhas.map((r) => r.id));
+  return linhas.map((r) => {
+    const p    = paraProduto(r);
+    const disp = E.disponibilidadePublica(p.tamanhos, estoque[p.id] || {});
+    return { ...p, disponibilidade: disp, esgotado: E.produtoEsgotado(disp) };
+  });
+}
+
+// admin: números exatos dos tamanhos controlados
+async function comEstoqueAdmin(linhas) {
+  const estoque = await carregarEstoque(linhas.map((r) => r.id));
+  return linhas.map((r) => {
+    const p     = paraProduto(r);
+    const mapa  = estoque[p.id] || {};
+    const disp  = E.disponibilidadePublica(p.tamanhos, mapa);
+    return { ...p, estoque: E.estoqueAdmin(p.tamanhos, mapa), esgotado: E.produtoEsgotado(disp) };
+  });
+}
+
+async function emTransacao(fn) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const resultado = await fn(conn);
+    await conn.commit();
+    return resultado;
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    throw e;
+  } finally {
+    conn.release();
+  }
+}
+
+// grava o estoque de um produto: tira os tamanhos que não existem mais e aplica os números enviados
+// (estoque[t] === null → sem controle; undefined → não mexe nos números)
+async function gravarEstoque(conn, id, tamanhos, estoque) {
+  if (tamanhos.length) await conn.query('DELETE FROM estoque WHERE produto_id = ? AND tamanho NOT IN (?)', [id, tamanhos]);
+  else                 await conn.query('DELETE FROM estoque WHERE produto_id = ?', [id]);
+  if (!estoque) return;
+
+  for (const t of tamanhos) {
+    if (estoque[t] === null) {
+      await conn.query('DELETE FROM estoque WHERE produto_id = ? AND tamanho = ?', [id, t]);
+    } else {
+      await conn.query(
+        `INSERT INTO estoque (produto_id, tamanho, quantidade) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE quantidade = VALUES(quantidade)`,
+        [id, t, estoque[t]]
+      );
+    }
+  }
+}
+
 // apaga do disco as fotos enviadas pelo painel que não são mais usadas
 function apagarFotos(lista) {
   lista
@@ -105,7 +177,16 @@ app.use('/uploads', express.static(UPLOADS, {
 /* ---------- público: produtos ---------- */
 app.get('/api/produtos', rota(async (req, res) => {
   const [linhas] = await pool.query('SELECT * FROM produtos WHERE ativo = 1 ORDER BY criado_em DESC, id');
-  res.json(linhas.map(paraProduto));
+  res.set('Cache-Control', 'no-store');
+  res.json(await comDisponibilidade(linhas));
+}));
+
+// leve: só o que o carrinho precisa para reconferir o estoque
+app.get('/api/disponibilidade', rota(async (req, res) => {
+  const [linhas] = await pool.query('SELECT * FROM produtos WHERE ativo = 1');
+  const lista = await comDisponibilidade(linhas);
+  res.set('Cache-Control', 'no-store');
+  res.json(lista.map((p) => ({ id: p.id, disponibilidade: p.disponibilidade, esgotado: p.esgotado })));
 }));
 
 /* ---------- login ---------- */
@@ -160,7 +241,7 @@ const COLUNAS_ESCRITA = (d) => [
 
 app.get('/api/admin/produtos', exigirAdmin, rota(async (req, res) => {
   const [linhas] = await pool.query('SELECT * FROM produtos ORDER BY criado_em DESC, id');
-  res.json(linhas.map(paraProduto));
+  res.json(await comEstoqueAdmin(linhas));
 }));
 
 app.post('/api/admin/produtos', exigirAdmin, rota(async (req, res) => {
@@ -168,18 +249,21 @@ app.post('/api/admin/produtos', exigirAdmin, rota(async (req, res) => {
   if (erros.length) return res.status(400).json({ erro: 'Confira os dados', detalhes: erros });
 
   try {
-    await pool.execute(
-      `INSERT INTO produtos (nome, preco, preco_antigo, descricao, tamanhos, cores, fotos, ativo, categoria, id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [...COLUNAS_ESCRITA(dados), dados.id]
-    );
+    await emTransacao(async (conn) => {
+      await conn.execute(
+        `INSERT INTO produtos (nome, preco, preco_antigo, descricao, tamanhos, cores, fotos, ativo, categoria, id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [...COLUNAS_ESCRITA(dados), dados.id]
+      );
+      await gravarEstoque(conn, dados.id, dados.tamanhos, dados.estoque);
+    });
   } catch (e) {
     if (e.code === 'ER_DUP_ENTRY') return res.status(409).json({ erro: 'Já existe um produto com esse id' });
     throw e;
   }
 
   const [linhas] = await pool.query('SELECT * FROM produtos WHERE id = ?', [dados.id]);
-  res.status(201).json(paraProduto(linhas[0]));
+  res.status(201).json((await comEstoqueAdmin(linhas))[0]);
 }));
 
 app.put('/api/admin/produtos/:id', exigirAdmin, rota(async (req, res) => {
@@ -189,24 +273,30 @@ app.put('/api/admin/produtos/:id', exigirAdmin, rota(async (req, res) => {
   const { erros, dados } = validarProduto(req.body, { criando: false });
   if (erros.length) return res.status(400).json({ erro: 'Confira os dados', detalhes: erros });
 
-  await pool.execute(
-    `UPDATE produtos
-        SET nome = ?, preco = ?, preco_antigo = ?, descricao = ?, tamanhos = ?, cores = ?, fotos = ?, ativo = ?, categoria = ?
-      WHERE id = ?`,
-    [...COLUNAS_ESCRITA(dados), req.params.id]
-  );
+  await emTransacao(async (conn) => {
+    await conn.execute(
+      `UPDATE produtos
+          SET nome = ?, preco = ?, preco_antigo = ?, descricao = ?, tamanhos = ?, cores = ?, fotos = ?, ativo = ?, categoria = ?
+        WHERE id = ?`,
+      [...COLUNAS_ESCRITA(dados), req.params.id]
+    );
+    await gravarEstoque(conn, req.params.id, dados.tamanhos, dados.estoque);
+  });
 
   apagarFotos(lerJson(antes[0].fotos).filter((f) => !dados.fotos.includes(f)));   // fotos removidas na edição
 
   const [linhas] = await pool.query('SELECT * FROM produtos WHERE id = ?', [req.params.id]);
-  res.json(paraProduto(linhas[0]));
+  res.json((await comEstoqueAdmin(linhas))[0]);
 }));
 
 app.delete('/api/admin/produtos/:id', exigirAdmin, rota(async (req, res) => {
   const [antes] = await pool.query('SELECT fotos FROM produtos WHERE id = ?', [req.params.id]);
   if (!antes.length) return res.status(404).json({ erro: 'Produto não encontrado' });
 
-  await pool.execute('DELETE FROM produtos WHERE id = ?', [req.params.id]);
+  await emTransacao(async (conn) => {
+    await conn.execute('DELETE FROM produtos WHERE id = ?', [req.params.id]);
+    await conn.execute('DELETE FROM estoque WHERE produto_id = ?', [req.params.id]);
+  });
   apagarFotos(lerJson(antes[0].fotos));
   res.json({ ok: true });
 }));
@@ -257,8 +347,22 @@ async function garantirColunaCategoria() {
   }
 }
 
+// Estoque por tamanho: cria a tabela sozinha. Tamanho sem linha = sem controle (nunca esgota).
+async function garantirTabelaEstoque() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS estoque (
+      produto_id    VARCHAR(80)  NOT NULL,
+      tamanho       VARCHAR(6)   NOT NULL,
+      quantidade    INT          NOT NULL DEFAULT 0,
+      reservado     INT          NOT NULL DEFAULT 0,
+      atualizado_em TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (produto_id, tamanho)
+    ) ENGINE=InnoDB`);
+}
+
 pool.query('SELECT 1')
   .then(garantirColunaCategoria)
+  .then(garantirTabelaEstoque)
   .then(() => {
     app.listen(Number(PORT), () => {
       console.log(`API da KAFKA rodando em http://localhost:${PORT}`);

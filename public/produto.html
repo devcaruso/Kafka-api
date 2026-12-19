@@ -207,6 +207,11 @@
         b.className = 'produto__tamanho';
         b.textContent = t;
         b.setAttribute('aria-pressed', 'false');
+        if (limiteTamanho(produto, t) <= 0) {          // sem estoque: riscado e desativado
+          b.disabled = true;
+          b.classList.add('is-esgotado');
+          b.title = 'Esgotado';
+        }
         b.addEventListener('click', () => {
           tamanhoEscolhido = t;
           caixaTamanhos.querySelectorAll('.produto__tamanho').forEach((x) => {
@@ -220,8 +225,15 @@
         caixaTamanhos.append(b);
       });
 
+      // tudo zerado: o botão vira "Esgotado"
+      if (produto.esgotado) {
+        acao.textContent = 'Esgotado';
+        acao.disabled = true;
+      }
+
       acao.addEventListener('click', () => {
         if (!tamanhoEscolhido) {                       // sem tamanho: não adiciona
+          aviso.textContent = 'Selecione um tamanho';
           aviso.hidden = false;
           caixaTamanhos.classList.remove('produto__tamanhos--erro');
           void caixaTamanhos.offsetWidth;               // reinicia a animação
@@ -229,13 +241,19 @@
           return;
         }
 
-        Carrinho.adicionar({
+        const coube = Carrinho.adicionar({
           id:      produto.id,
           tamanho: tamanhoEscolhido,
           nome:    produto.nome,
           foto:    produto.fotos[0] || '',
           preco:   produto.preco
         });
+
+        if (!coube) {                                   // já tem o máximo disponível deste tamanho
+          aviso.textContent = 'Você já tem o máximo disponível deste tamanho';
+          aviso.hidden = false;
+          return;
+        }
 
         Carrinho.abrir();                               // mostra o carrinho já com o item
       });
@@ -264,8 +282,9 @@
         $('#relacionados-grade').innerHTML = outros.map((p) => {
           const link = `produto.html?id=${encodeURIComponent(p.id)}`;
           return `
-            <li class="card">
+            <li class="card${p.esgotado ? ' card--esgotado' : ''}">
               <div class="card__midia">
+                ${p.esgotado ? '<span class="card__selo">Esgotado</span>' : ''}
                 <a href="${link}" class="card__img-link" aria-label="Ver ${escapar(p.nome)}">
                   <div class="card__img card__img--principal" style="background-image:url('${escapar(p.fotos[0] || '')}')"></div>
                   ${p.fotos[1] ? `<div class="card__img card__img--hover" style="background-image:url('${escapar(p.fotos[1])}')"></div>` : ''}

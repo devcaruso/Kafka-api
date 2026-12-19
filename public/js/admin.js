@@ -210,6 +210,7 @@
       const info = el('p', { classe: 'item__info' }, `${preco(p.preco)} · ${categoriaTxt} · ${p.tamanhos.join(', ')}`);
       const nome = el('p', { classe: 'item__nome' }, p.nome);
       if (!p.ativo) nome.append(el('span', { classe: 'etiqueta' }, 'Oculto'));
+      if (p.esgotado) nome.append(el('span', { classe: 'etiqueta' }, 'Esgotado'));
 
       lista.append(el('li', { classe: 'item' },
         el('div', { classe: 'item__foto', estilo: { backgroundImage: p.fotos[0] ? `url(${JSON.stringify(fotoUrl(p.fotos[0]))})` : 'none' } }),
@@ -279,9 +280,25 @@
     // tamanhos
     const selecionados = p ? p.tamanhos : [];
     const extras = selecionados.filter((t) => !TAMANHOS.includes(t));      // tamanhos fora da lista (ex.: "38")
-    $('#f-tamanhos').replaceChildren(...[...TAMANHOS, ...extras].map((t) => el('label', { classe: 'tamanho' },
-      el('input', { type: 'checkbox', value: t, checked: selecionados.includes(t) }), t
-    )));
+    const estoque = p && p.estoque ? p.estoque : {};          // { M: { quantidade, reservado } } (só os controlados)
+    $('#f-tamanhos').replaceChildren(...[...TAMANHOS, ...extras].map((t) => {
+      const marcado = selecionados.includes(t);
+      const e       = estoque[t];
+      const qtd = el('input', {
+        type: 'number', min: '0', step: '1', inputMode: 'numeric', classe: 'tamanho-qtd',
+        placeholder: 'Sem controle', value: e ? String(e.quantidade) : '', disabled: !marcado,
+        'aria-label': `Quantidade em estoque do tamanho ${t}`
+      });
+      const caixa = el('input', { type: 'checkbox', value: t, checked: marcado });
+      caixa.addEventListener('change', () => { qtd.disabled = !caixa.checked; });
+      qtd.dataset.tamanho = t;
+
+      return el('div', { classe: 'tamanho-linha' },
+        el('label', { classe: 'tamanho' }, caixa, t),
+        qtd,
+        e && e.reservado > 0 ? el('span', { classe: 'tamanho-reservado' }, `${e.reservado} reservada${e.reservado > 1 ? 's' : ''}`) : ''
+      );
+    }));
 
     fotos = p ? [...p.fotos] : [];
     cores = p ? p.cores.map((c) => ({ ...c })) : [];
@@ -366,6 +383,9 @@
       precoAntigo: $('#f-preco-antigo').value,
       descricao:   $('#f-descricao').value,
       tamanhos:    [...document.querySelectorAll('#f-tamanhos input:checked')].map((i) => i.value),
+      estoque:     Object.fromEntries([...document.querySelectorAll('#f-tamanhos .tamanho-linha')]
+                     .filter((l) => l.querySelector('input[type=checkbox]').checked)
+                     .map((l) => [l.querySelector('input[type=checkbox]').value, l.querySelector('.tamanho-qtd').value])),
       cores:       cores.filter((c) => c.nome.trim()),     // linha de cor sem nome é ignorada
       fotos,
       categoria:   $('#f-categoria').value,

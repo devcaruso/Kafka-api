@@ -1638,3 +1638,63 @@ body.carrinho-aberto {
   margin: 10px 0 20px;
   text-align: center;
 }
+
+/* ---------- Estoque: selo ESGOTADO, tamanhos sem estoque, recados ---------- */
+.card__selo {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 4px 7px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #111;
+  pointer-events: none;
+}
+
+.card__botao:disabled {
+  background: #8b8b8b;
+  cursor: not-allowed;
+}
+
+.card:hover .card__botao:disabled { opacity: 1; }
+
+.rapida__tamanho:disabled,
+.produto__tamanho:disabled {
+  color: #aaa;
+  text-decoration: line-through;
+  cursor: not-allowed;
+  background: none;
+}
+
+.carrinho__limite {
+  margin: 6px 0 0;
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #777;
+}
+
+.carrinho__aviso,
+.checkout__aviso p {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: #b3261e;
+  background: #f7ecea;
+}
+
+.checkout__aviso { margin-bottom: 16px; }
+.checkout__aviso p:first-child { margin-top: 0; }
+
+@media (max-width: 768px) {
+  .card__botao:disabled { background: transparent; }
+  .card__botao:disabled::before,
+  .card--escuro .card__botao:disabled::before { color: #bbb; }
+}

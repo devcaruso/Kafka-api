@@ -12,7 +12,7 @@ let PRODUTOS = [];
 const urlFoto = (f) => (typeof f === 'string' && f.startsWith('/uploads/') ? API_URL + f : f);
 
 async function carregarProdutos() {
-  const resposta = await fetch(`${API_URL}/api/produtos`);
+  const resposta = await fetch(`${API_URL}/api/produtos`, { cache: 'no-store' });
   if (!resposta.ok) throw new Error('A API respondeu ' + resposta.status);
 
   const lista = await resposta.json();
@@ -22,6 +22,36 @@ async function carregarProdutos() {
 
 const produtosPronto = carregarProdutos();
 produtosPronto.catch((e) => console.error('Não foi possível carregar os produtos:', e.message));
+
+/* =====================================================
+   ESTOQUE (só disponibilidade — os números exatos ficam no admin)
+   Cada produto chega com:
+     disponibilidade: { M: { ok: true, max: 10 }, G: { ok: false, max: 0 } }
+     esgotado: true quando nenhum tamanho tem estoque
+   "max" = o quanto dá para comprar de uma vez desse tamanho (até 10).
+   ===================================================== */
+const LIMITE_COMPRA = 10;
+
+// quantas peças deste tamanho a pessoa ainda pode pôr no carrinho (0 = esgotado)
+const limiteTamanho = (produto, tamanho) => {
+  const d = produto && produto.disponibilidade && produto.disponibilidade[tamanho];
+  return d ? d.max : LIMITE_COMPRA;
+};
+
+// pergunta de novo ao servidor (usado ao abrir o carrinho e o checkout); se falhar, mantém o que já tinha
+async function atualizarDisponibilidade() {
+  try {
+    const resposta = await fetch(`${API_URL}/api/disponibilidade`, { cache: 'no-store' });
+    if (!resposta.ok) return false;
+    (await resposta.json()).forEach((d) => {
+      const p = buscarProduto(d.id);
+      if (p) { p.disponibilidade = d.disponibilidade; p.esgotado = d.esgotado; }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /* Textos das abas "Envio" e "Devoluções e trocas" (valem para todos os produtos) */
 const INFO_LOJA = {
