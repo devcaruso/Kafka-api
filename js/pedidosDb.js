@@ -367,6 +367,51 @@ module.exports = function criarPedidosDb(pool) {
     };
   }
 
-  return { garantirTabelas, criar, detalhe, pagar, cancelar, expirarReservas, listar, ErroPedido };
+  /* ---------- faturamento ----------
+     Só conta pedido FINALIZADO (pago), pela data do pagamento. Pedido cancelado/estornado sai da conta. */
+  async function resumo(inicio, fim) {
+    const onde = ["status = 'finalizado'"];
+    const args = [];
+    if (inicio) { onde.push('pago_em >= ?'); args.push(inicio); }
+    if (fim)    { onde.push('pago_em < ?');  args.push(fim); }
+
+    const [linhas] = await pool.query(
+      `SELECT pagamento, COUNT(*) AS n, SUM(total) AS t FROM pedidos WHERE ${onde.join(' AND ')} GROUP BY pagamento`, args);
+
+    const porForma = Object.fromEntries(linhas.map((l) => [l.pagamento, { n: Number(l.n), centavos: Math.round(Number(l.t) * 100) }]));
+    const porPagamento = P.PAGAMENTOS.map((forma) => {
+      const x = porForma[forma] || { n: 0, centavos: 0 };
+      return { pagamento: forma, pedidos: x.n, total: x.centavos / 100 };
+    });
+
+    const pedidos  = porPagamento.reduce((s, x) => s + x.pedidos, 0);
+    const centavos = Object.values(porForma).reduce((s, x) => s + x.centavos, 0);
+    return {
+      total: centavos / 100,
+      pedidos,
+      ticketMedio: pedidos ? Math.round(centavos / pedidos) / 100 : 0,
+      porPagamento
+    };
+  }
+
+  // "hoje" e "mês" são sempre os atuais; "periodo" segue o filtro (de/ate, em dias; sem filtro = tudo)
+  async function faturamento({ de, ate }) {
+    const intervalo = P.intervaloDeDatas(de, ate);
+    if (intervalo.erro) throw new ErroPedido(400, intervalo.erro);
+
+    const hoje   = P.hojeNaLoja();
+    const iHoje  = P.inicioDoDia(hoje);
+    const iMes   = P.inicioDoDia(hoje.slice(0, 8) + '01');
+    const fMes   = P.inicioDoDia(P.inicioDoProximoMes(hoje));
+
+    const [rHoje, rMes, rPeriodo] = await Promise.all([
+      resumo(iHoje, new Date(iHoje.getTime() + 24 * 3600 * 1000)),
+      resumo(iMes, fMes),
+      resumo(intervalo.inicio, intervalo.fim)
+    ]);
+    return { hoje: rHoje, mes: rMes, periodo: { de: de || null, ate: ate || null, ...rPeriodo } };
+  }
+
+  return { garantirTabelas, criar, detalhe, pagar, cancelar, expirarReservas, listar, faturamento, ErroPedido };
 };
 module.exports.ErroPedido = ErroPedido;

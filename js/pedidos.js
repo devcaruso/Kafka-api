@@ -145,7 +145,21 @@ function intervaloDeDatas(de, ate) {
   return { inicio, fim };
 }
 
+// dia de hoje no horário da loja, como "AAAA-MM-DD"
+function hojeNaLoja(agora = new Date()) {
+  const sinal = FUSO_LOJA[0] === '-' ? -1 : 1;
+  const [h, m] = FUSO_LOJA.slice(1).split(':').map(Number);
+  return new Date(agora.getTime() + sinal * (h * 60 + m) * 60000).toISOString().slice(0, 10);
+}
+
+// primeiro dia do mês seguinte ao dia dado ("2026-12-19" → "2027-01-01")
+function inicioDoProximoMes(dia) {
+  const [a, m] = dia.split('-').map(Number);
+  return new Date(Date.UTC(a, m, 1)).toISOString().slice(0, 10);
+}
+
 module.exports = {
+  hojeNaLoja, inicioDoProximoMes,
   STATUS, PAGAMENTOS, UFS, HORAS_RESERVA, FUSO_LOJA,
   numeroDoPedido, idDoNumero, normalizarTelefone, validarPedidoNovo, inicioDoDia, intervaloDeDatas
 };

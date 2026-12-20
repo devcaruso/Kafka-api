@@ -206,10 +206,38 @@
 
     </section>
 
-    <!-- ===== Faturamento (próxima etapa) ===== -->
-    <section id="sec-faturamento" class="caixa" hidden>
-      <h1 class="titulo">Faturamento</h1>
-      <p class="aviso">Em breve: aqui aparece o total vendido, calculado a partir dos pedidos pagos.</p>
+    <!-- ===== Faturamento (só pedidos finalizados/pagos) ===== -->
+    <section id="sec-faturamento" hidden>
+      <div class="barra">
+        <h1 class="titulo">Faturamento</h1>
+        <button type="button" class="botao botao--claro botao--pequeno" id="fat-atualizar">Atualizar</button>
+      </div>
+      <p class="aviso" id="fat-aviso" hidden></p>
+
+      <div class="numeros numeros--2">
+        <div class="numero"><span class="numero__rotulo">Hoje</span><strong id="fat-hoje">R$ 0,00</strong><small id="fat-hoje-n"></small></div>
+        <div class="numero"><span class="numero__rotulo">Este mês</span><strong id="fat-mes">R$ 0,00</strong><small id="fat-mes-n"></small></div>
+      </div>
+
+      <div class="caixa">
+        <h2 class="ped-sub ped-sub--topo">Período</h2>
+        <div class="filtros">
+          <label class="filtros__data">De <input type="date" id="fat-de"></label>
+          <label class="filtros__data">Até <input type="date" id="fat-ate"></label>
+          <button type="button" class="link" id="fat-btn-mes">Este mês</button>
+          <button type="button" class="link" id="fat-btn-tudo">Tudo</button>
+        </div>
+
+        <div class="numeros numeros--3">
+          <div class="numero"><span class="numero__rotulo">Faturamento</span><strong id="fat-total">R$ 0,00</strong></div>
+          <div class="numero"><span class="numero__rotulo">Pedidos</span><strong id="fat-pedidos">0</strong></div>
+          <div class="numero"><span class="numero__rotulo">Ticket médio</span><strong id="fat-ticket">—</strong></div>
+        </div>
+
+        <h2 class="ped-sub">Por forma de pagamento</h2>
+        <ul class="formas" id="fat-formas"></ul>
+        <p class="aviso aviso--rodape">Conta só pedidos finalizados (pagos), pela data do pagamento. Cancelados e estornados ficam de fora.</p>
+      </div>
     </section>
 
       </main>

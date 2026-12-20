@@ -84,6 +84,7 @@
     if (location.hash !== '#' + nome) history.replaceState(null, '', '#' + nome);
     atualizarSecoes();
     if (nome === 'pedidos' && token) abrirPedidos();
+    if (nome === 'faturamento' && token) abrirFaturamento();
     fecharLateral();
     window.scrollTo(0, 0);
   }
@@ -686,6 +687,67 @@
   $('#ped-atualizar').addEventListener('click', () => carregarPedidos());
   $('#ped-mais').addEventListener('click', () => carregarPedidos({ mais: true }));
   $('#ped-voltar').addEventListener('click', () => { mostrarTelaPedidos(false); carregarPedidos(); });
+
+  /* =====================================================
+     FATURAMENTO (só pedidos finalizados)
+     ===================================================== */
+  const dia = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const qtdPedidos = (n) => `${n} ${n === 1 ? 'pedido' : 'pedidos'}`;
+  let fatSeq = 0;
+
+  function periodoDoMes() {
+    const hoje = new Date();
+    $('#fat-de').value  = dia(new Date(hoje.getFullYear(), hoje.getMonth(), 1));
+    $('#fat-ate').value = dia(hoje);
+  }
+
+  async function carregarFaturamento() {
+    const minha = ++fatSeq;
+    const qs = new URLSearchParams();
+    if ($('#fat-de').value)  qs.set('de',  $('#fat-de').value);
+    if ($('#fat-ate').value) qs.set('ate', $('#fat-ate').value);
+
+    try {
+      const f = await api('/api/admin/faturamento?' + qs.toString());
+      if (minha !== fatSeq) return;
+      $('#fat-aviso').hidden = true;
+
+      $('#fat-hoje').textContent   = preco(f.hoje.total);
+      $('#fat-hoje-n').textContent = qtdPedidos(f.hoje.pedidos);
+      $('#fat-mes').textContent    = preco(f.mes.total);
+      $('#fat-mes-n').textContent  = qtdPedidos(f.mes.pedidos);
+
+      const p = f.periodo;
+      $('#fat-total').textContent   = preco(p.total);
+      $('#fat-pedidos').textContent = String(p.pedidos);
+      $('#fat-ticket').textContent  = p.pedidos ? preco(p.ticketMedio) : '—';
+
+      $('#fat-formas').replaceChildren(...p.porPagamento.map((x) => {
+        const parte = p.total > 0 ? Math.round((x.total / p.total) * 100) : 0;
+        return el('li', { classe: 'forma' },
+          el('div', { classe: 'forma__topo' },
+            el('strong', {}, PAGTO_TXT[x.pagamento] || x.pagamento),
+            el('span', {}, `${qtdPedidos(x.pedidos)} · ${preco(x.total)} · ${parte}%`)
+          ),
+          el('div', { classe: 'forma__barra' }, el('i', { estilo: { width: parte + '%' } }))
+        );
+      }));
+    } catch (err) {
+      if (!token || minha !== fatSeq) return;
+      $('#fat-aviso').textContent = err.message;
+      $('#fat-aviso').hidden = false;
+    }
+  }
+
+  function abrirFaturamento() {
+    if (!$('#fat-de').value && !$('#fat-ate').value && !$('#fat-de').dataset.tocado) periodoDoMes();
+    carregarFaturamento();
+  }
+
+  ['#fat-de', '#fat-ate'].forEach((s) => $(s).addEventListener('change', () => { $('#fat-de').dataset.tocado = '1'; carregarFaturamento(); }));
+  $('#fat-btn-mes').addEventListener('click', () => { periodoDoMes(); carregarFaturamento(); });
+  $('#fat-btn-tudo').addEventListener('click', () => { $('#fat-de').value = ''; $('#fat-ate').value = ''; $('#fat-de').dataset.tocado = '1'; carregarFaturamento(); });
+  $('#fat-atualizar').addEventListener('click', () => carregarFaturamento());
 
   /* ---------- início ---------- */
   const secaoInicial = secaoDoHash();       // ex.: abriu direto em admin.html#pedidos

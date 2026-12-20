@@ -5,6 +5,7 @@
    - POST /api/pedidos                   (público, com limite de requisições)  registra o pedido e reserva o estoque
    - GET  /api/admin/pedidos             (só admin) lista com filtros;  GET /api/admin/pedidos/:id  detalhe
    - POST /api/admin/pedidos/:id/pagar | /cancelar   (só admin)
+   - GET  /api/admin/faturamento?de=&ate=   (só admin)  total, pedidos, ticket médio e formas de pagamento (só pedidos finalizados)
    - POST /api/login                     entra no painel
    - GET/POST/PUT/DELETE /api/admin/produtos   (só admin)
    - POST /api/admin/upload              (só admin) envia fotos
@@ -383,6 +384,11 @@ app.post('/api/admin/pedidos/:id/pagar', exigirAdmin, comErroPedido(async (req, 
 
 app.post('/api/admin/pedidos/:id/cancelar', exigirAdmin, comErroPedido(async (req, res) => {
   res.json(await pedidosDb.cancelar(idPedido(req), { estorno: req.body && req.body.confirmarEstorno === true }));
+}));
+
+app.get('/api/admin/faturamento', exigirAdmin, comErroPedido(async (req, res) => {
+  const { de, ate } = req.query;
+  res.json(await pedidosDb.faturamento({ de: de ? String(de) : '', ate: ate ? String(ate) : '' }));
 }));
 
 /* ---------- admin: envio de fotos ---------- */
