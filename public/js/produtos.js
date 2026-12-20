@@ -56,10 +56,10 @@ async function atualizarDisponibilidade() {
 /* Textos das abas "Envio" e "Devoluções e trocas" (valem para todos os produtos) */
 const INFO_LOJA = {
   envio:
-    "Enviamos para todo o Brasil. O prazo de postagem é de até 3 dias úteis após a confirmação do pagamento.\n" +
+    "Enviamos para toda a região. O prazo de postagem é de até 2 dias úteis após a confirmação do pagamento.\n" +
     "Frete grátis em compras acima de R$ 480.",
   devolucoes:
-    "Você tem até 3 dias após o recebimento para devolver ou trocar a peça, desde que ela esteja sem uso e com a etiqueta."
+    "Você tem até 7 dias após o recebimento para devolver ou trocar a peça, desde que ela esteja sem uso e com a etiqueta."
 };
 
 /* =====================================================

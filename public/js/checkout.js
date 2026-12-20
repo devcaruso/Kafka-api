@@ -28,6 +28,14 @@
 
   const form = $('#form-checkout');
   let pedidoFeito = false;
+  let enviando    = false;
+
+  // chave anti-duplicidade: o mesmo pedido reenviado (ex.: sinal ruim) não vira dois pedidos
+  const novaChave = () => (window.crypto && crypto.randomUUID
+    ? crypto.randomUUID()
+    : Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join(''));
+  let chavePedido = novaChave();
+  let chaveDoCarrinho = '';
 
   /* ---------- localStorage ---------- */
   function ler(chave, padrao) {
@@ -301,7 +309,7 @@
     const subtotal = Carrinho.total();
 
     return {
-      numero:    'KF-' + Date.now().toString(36).toUpperCase(),
+      numero:    null,                               // o número (KF-0001...) vem do servidor
       data:      new Date().toISOString(),
       cliente: {
         contato:   { tipo: contato.tipo, valor: contato.valor, exibicao: contato.exibicao },
@@ -325,10 +333,57 @@
     };
   }
 
-  function registrarPedido(pedido) {
-    // AQUI entra a plataforma de pedidos (depois): enviar o "pedido" para o servidor.
-    // Quando ela existir, é ela que deve conferir os preços (aqui eles vêm do navegador).
-    console.log('Pedido finalizado:', pedido);
+  // envia o pedido ao servidor. Ele NÃO confia nos preços daqui: recalcula tudo pelo banco,
+  // confere estoque e devolve o número do pedido, os itens e o total certos.
+  async function enviarPedido(pedido) {
+    const corpo = {
+      chave:     chavePedido,
+      cliente:   { nome: pedido.cliente.nome, sobrenome: pedido.cliente.sobrenome, telefone: pedido.cliente.telefone,
+                   contato: { tipo: pedido.cliente.contato.tipo, valor: pedido.cliente.contato.valor } },
+      entrega:   pedido.entrega,
+      pagamento: pedido.pagamento,
+      itens:     pedido.itens.map((i) => ({ id: i.id, tamanho: i.tamanho, quantidade: i.quantidade }))
+    };
+
+    let resposta;
+    try {
+      resposta = await fetch(`${API_URL}/api/pedidos`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo)
+      });
+    } catch {
+      const e = new Error('Não foi possível enviar o pedido. Verifique a conexão e toque em Finalizar de novo.');
+      e.rede = true;
+      throw e;
+    }
+
+    const dados = await resposta.json().catch(() => ({}));
+    if (!resposta.ok) {
+      const e = new Error(dados.erro || 'Não foi possível finalizar o pedido. Tente de novo em instantes.');
+      e.status = resposta.status; e.itens = dados.itens; e.detalhes = dados.detalhes;
+      throw e;
+    }
+    return dados;
+  }
+
+  /* ---------- erro e avisos de estoque ---------- */
+  function mostrarErroEnvio(texto) {
+    const caixa = $('#finalizar-erro');
+    caixa.textContent = texto || '';
+    caixa.hidden = !texto;
+    if (texto) caixa.scrollIntoView({ block: 'center' });
+  }
+
+  // faixa no topo do formulário com o que mudou no carrinho por causa do estoque
+  function mostrarAvisosEstoque(recados) {
+    let caixa = $('.checkout__aviso');
+    if (!recados.length) { if (caixa) caixa.remove(); return; }
+    if (!caixa) {
+      caixa = document.createElement('div');
+      caixa.className = 'checkout__aviso';
+      caixa.setAttribute('role', 'alert');
+      form.prepend(caixa);
+    }
+    caixa.replaceChildren(...recados.map((r) => { const p = document.createElement('p'); p.textContent = r; return p; }));
   }
 
   /* ---------- último pedido (guardado por 24 h neste aparelho) ---------- */
@@ -393,6 +448,14 @@
     $('#conf-pagamento').textContent = PAGAMENTOS[pedido.pagamento];
     $('#conf-total').textContent     = formatarPreco(pedido.total);
 
+    const reserva = $('#conf-reserva');
+    const expira  = pedido.expiraEm ? new Date(pedido.expiraEm) : null;
+    reserva.hidden = !(expira && !Number.isNaN(expira.getTime()));
+    if (!reserva.hidden) {
+      reserva.textContent = 'As peças ficam reservadas até ' +
+        expira.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(', ', ' às ') + '.';
+    }
+
     const lista = $('#conf-itens');
     lista.innerHTML = htmlItens(pedido.itens);
     aplicarFotos(lista);
@@ -449,9 +512,9 @@
     }
   });
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (pedidoFeito || !Carrinho.quantidade()) return;
+    if (enviando || pedidoFeito || !Carrinho.quantidade()) return;
 
     const erros = validar();
     limparErros();
@@ -465,14 +528,56 @@
     }
 
     const pedido = montarPedido();
-    pedidoFeito = true;
-    $('#btn-finalizar').disabled = true;
 
-    registrarPedido(pedido);
-    salvarPerfil();
-    gravar(CHAVE_PEDIDO, pedido);    // para o cliente ainda conseguir pagar se atualizar a página
-    Carrinho.limpar();               // zera o carrinho da pessoa (e o localStorage) → mostra a confirmação
-    window.scrollTo(0, 0);
+    // carrinho mudou desde a última tentativa → é outro pedido, então outra chave
+    const assinatura = JSON.stringify(pedido.itens.map((i) => [i.id, i.tamanho, i.quantidade]));
+    if (assinatura !== chaveDoCarrinho) { chavePedido = novaChave(); chaveDoCarrinho = assinatura; }
+
+    const botao = $('#btn-finalizar');
+    const textoBotao = botao.textContent;
+    enviando = true;
+    botao.disabled = true;
+    botao.textContent = 'Enviando...';
+    mostrarErroEnvio('');
+
+    try {
+      const r = await enviarPedido(pedido);
+
+      // vale o que o servidor calculou (número, itens, preços e total)
+      pedido.numero   = r.numero;
+      pedido.data     = r.data;
+      pedido.expiraEm = r.expiraEm;
+      pedido.itens    = r.itens.map((i) => ({ ...i, foto: urlFoto(i.foto || '') }));
+      pedido.subtotal = r.subtotal;
+      pedido.frete    = r.frete;
+      pedido.total    = r.total;
+
+      pedidoFeito = true;
+      salvarPerfil();
+      gravar(CHAVE_PEDIDO, pedido);    // para o cliente ainda conseguir pagar se atualizar a página
+      Carrinho.limpar();               // zera o carrinho da pessoa (e o localStorage) → mostra a confirmação
+      window.scrollTo(0, 0);
+    } catch (err) {
+      if (err.status === 409 && err.itens) {
+        // faltou estoque (ou o produto saiu da loja): tira/ajusta no carrinho e avisa
+        const recados = [];
+        err.itens.filter((i) => i.motivo === 'indisponivel').forEach((i) => {
+          const item = Carrinho.itens().find((x) => x.id === i.id && x.tamanho === i.tamanho);
+          if (item) recados.push(`${item.nome} (${i.tamanho}) não está mais disponível e saiu do carrinho`);
+          Carrinho.remover(i.id, i.tamanho);
+        });
+        const ajustes = await Carrinho.conferir();
+        mostrarAvisosEstoque([...new Set([...recados, ...ajustes])]);
+        mostrarErroEnvio('Alguns itens ficaram sem estoque. Atualizamos o seu carrinho: confira e toque em Finalizar de novo.');
+      } else if (err.status === 400 && err.detalhes) {
+        mostrarErroEnvio('Confira os dados: ' + err.detalhes.join('; ') + '.');
+      } else {
+        mostrarErroEnvio(err.message);
+      }
+    } finally {
+      enviando = false;
+      if (!pedidoFeito) { botao.disabled = false; botao.textContent = textoBotao; }
+    }
   });
 
   /* ---------- início ---------- */
@@ -482,4 +587,7 @@
   }
   atualizarSessaoUI();
   mostrarEstado();
+
+  // reconfere o estoque ao abrir o checkout: ajusta quantidades e avisa o que mudou
+  Carrinho.conferir().then(mostrarAvisosEstoque);
 })();

@@ -254,6 +254,7 @@ const Carrinho = (() => {
 
   return {
     adicionar,
+    remover,
     conferir,
     abrir,
     fechar,

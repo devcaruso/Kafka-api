@@ -83,6 +83,7 @@
     secao = nome;
     if (location.hash !== '#' + nome) history.replaceState(null, '', '#' + nome);
     atualizarSecoes();
+    if (nome === 'pedidos' && token) abrirPedidos();
     fecharLateral();
     window.scrollTo(0, 0);
   }
@@ -470,6 +471,221 @@
   /* ---------- avisa quando o formulário foi alterado ---------- */
   ['input', 'change'].forEach((tipo) => $('#form-produto').addEventListener(tipo, () => { formSujo = true; }));
   ['#f-fotos', '#f-cores', '#btn-add-cor'].forEach((seletor) => $(seletor).addEventListener('click', () => { formSujo = true; }));
+
+  /* =====================================================
+     PEDIDOS
+     ===================================================== */
+  const STATUS_TXT = { aguardando: 'Aguardando pagamento', finalizado: 'Finalizado', cancelado: 'Cancelado' };
+  const MOTIVO_TXT = { admin: 'cancelado por você', expirado: 'a reserva expirou', estorno: 'estornado' };
+  const PAGTO_TXT  = { pix: 'Pix', cartao: 'Cartão', dinheiro: 'Dinheiro' };
+
+  const dataHora = (v) => (v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+  const dataCurta = (v) => (v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+  const telefoneBR = (d) => (d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`);
+  const cepBR = (c) => `${c.slice(0, 5)}-${c.slice(5)}`;
+
+  const etiquetaStatus = (status) => el('span', { classe: 'etiqueta etiqueta--' + status }, STATUS_TXT[status] || status);
+
+  let pedidos      = [];
+  let pedTotal     = 0;
+  let pedPagina    = 1;
+  let pedSeq       = 0;        // descarta respostas antigas (busca digitada rápido)
+  let pedAbertoId  = null;
+
+  function filtrosPedidos() {
+    return { q: $('#ped-busca').value.trim(), status: $('#ped-status').value, de: $('#ped-de').value, ate: $('#ped-ate').value };
+  }
+
+  function mostrarAvisoPedidos(texto) {
+    const a = $('#ped-aviso');
+    a.textContent = texto || '';
+    a.hidden = !texto;
+  }
+
+  async function carregarPedidos({ mais = false } = {}) {
+    const minha = ++pedSeq;
+    if (!mais) pedPagina = 1; else pedPagina += 1;
+
+    const qs = new URLSearchParams();
+    Object.entries(filtrosPedidos()).forEach(([k, v]) => { if (v) qs.set(k, v); });
+    qs.set('pagina', pedPagina);
+
+    try {
+      const dados = await api('/api/admin/pedidos?' + qs.toString());
+      if (minha !== pedSeq) return;
+      pedidos  = mais ? pedidos.concat(dados.pedidos) : dados.pedidos;
+      pedTotal = dados.total;
+      mostrarAvisoPedidos('');
+    } catch (err) {
+      if (!token || minha !== pedSeq) return;
+      if (mais) pedPagina -= 1;
+      else { pedidos = []; pedTotal = 0; }
+      mostrarAvisoPedidos(err.message);
+    }
+    renderPedidos();
+  }
+
+  function renderPedidos() {
+    $('#ped-total').textContent = pedTotal ? `(${pedTotal})` : '';
+    const lista = $('#ped-lista');
+
+    if (!pedidos.length) {
+      const filtrando = Object.values(filtrosPedidos()).some(Boolean);
+      lista.replaceChildren(el('li', { classe: 'aviso' }, filtrando ? 'Nenhum pedido com esses filtros.' : 'Ainda não há pedidos.'));
+    } else {
+      lista.replaceChildren(...pedidos.map((p) => el('li', {},
+        el('button', { type: 'button', classe: 'pedido', onclick: () => abrirPedido(p.id) },
+          el('span', { classe: 'pedido__topo' },
+            el('strong', {}, p.numero),
+            etiquetaStatus(p.status),
+            p.status === 'cancelado' && p.canceladoMotivo === 'expirado' ? el('span', { classe: 'pedido__nota' }, 'expirou') : ''
+          ),
+          el('span', { classe: 'pedido__nome' }, p.nome),
+          el('span', { classe: 'pedido__info' }, `${p.itens} ${p.itens === 1 ? 'peça' : 'peças'} · ${PAGTO_TXT[p.pagamento] || p.pagamento} · ${dataCurta(p.criadoEm)}`),
+          el('span', { classe: 'pedido__total' }, preco(p.total))
+        )
+      )));
+    }
+    $('#ped-mais').hidden = pedidos.length >= pedTotal;
+  }
+
+  function mostrarTelaPedidos(detalhe) {
+    $('#ped-tela-lista').hidden   = detalhe;
+    $('#ped-tela-detalhe').hidden = !detalhe;
+    if (!detalhe) pedAbertoId = null;
+    window.scrollTo(0, 0);
+  }
+
+  function abrirPedidos() {
+    mostrarTelaPedidos(false);
+    carregarPedidos();
+  }
+
+  /* ---------- detalhe ---------- */
+  const linhaInfo = (rotulo, valor) => el('div', { classe: 'info__linha' }, el('dt', {}, rotulo), el('dd', {}, valor));
+
+  async function abrirPedido(id) {
+    pedAbertoId = id;
+    mostrarTelaPedidos(true);
+    $('#ped-detalhe').replaceChildren(el('p', { classe: 'aviso' }, 'Carregando...'));
+    try {
+      renderDetalhe(await api(`/api/admin/pedidos/${id}`));
+    } catch (err) {
+      if (!token) return;
+      $('#ped-detalhe').replaceChildren(el('p', { classe: 'erro' }, err.message));
+    }
+  }
+
+  function mensagemCliente(p) {
+    const c = p.cliente;
+    const linhas = [`Olá, ${c.nome}! Aqui é da KAFKA, sobre o seu pedido ${p.numero} (${preco(p.total)}).`];
+    if (p.status === 'aguardando') linhas.push('Estamos aguardando o pagamento para finalizar o pedido.');
+    return linhas.join(' ');
+  }
+
+  function renderDetalhe(p) {
+    const c = p.cliente, e = p.entrega;
+
+    let situacao = '';
+    if (p.status === 'aguardando') situacao = `Reservado até ${dataHora(p.expiraEm)}. Depois disso o pedido é cancelado sozinho e a peça volta para a loja.`;
+    if (p.status === 'finalizado') situacao = `Pago em ${dataHora(p.pagoEm)}.`;
+    if (p.status === 'cancelado')  situacao = `Cancelado em ${dataHora(p.canceladoEm)} (${MOTIVO_TXT[p.canceladoMotivo] || 'cancelado'}).`;
+
+    const itens = el('ul', { classe: 'ped-itens' }, p.itens.map((i) => el('li', { classe: 'ped-item' },
+      el('span', { classe: 'ped-item__foto', estilo: i.foto ? { backgroundImage: `url(${JSON.stringify(fotoUrl(i.foto))})` } : {} }),
+      el('span', { classe: 'ped-item__dados' },
+        el('strong', {}, i.nome),
+        el('small', {}, `Tamanho ${i.tamanho} · ${i.quantidade} × ${preco(i.preco)}`)
+      ),
+      el('span', { classe: 'ped-item__total' }, preco(i.preco * i.quantidade))
+    )));
+
+    const erro = el('p', { classe: 'erro', role: 'alert', hidden: true });
+    const botoes = el('div', { classe: 'botoes botoes--pedido' });
+
+    const rodar = (acao, corpo, texto) => () => {
+      if (!confirm(texto)) return;
+      executarAcao(p, acao, corpo, erro, botoes);
+    };
+
+    if (p.status === 'aguardando') {
+      botoes.append(
+        el('button', { type: 'button', classe: 'botao', onclick: rodar('pagar', {}, `Marcar ${p.numero} como pago?\n\nA peça sai do estoque e o pedido passa a contar no faturamento.`) }, 'Marcar como pago'),
+        el('button', { type: 'button', classe: 'botao botao--claro', onclick: rodar('cancelar', {}, `Cancelar ${p.numero}?\n\nA reserva é liberada e as peças voltam a ficar disponíveis na loja.`) }, 'Cancelar pedido')
+      );
+    }
+    if (p.status === 'finalizado') {
+      botoes.append(
+        el('button', { type: 'button', classe: 'link link--perigo', onclick: rodar('cancelar', { confirmarEstorno: true },
+          `ESTORNAR ${p.numero}?\n\nO pedido já está pago. Ao cancelar, as peças voltam ao estoque e o pedido sai do faturamento.\n\nEsta ação não pode ser desfeita.`) }, 'Cancelar pedido pago (estorno)')
+      );
+    }
+    botoes.append(el('a', {
+      classe: 'botao botao--claro', target: '_blank', rel: 'noopener noreferrer',
+      href: `https://wa.me/55${c.telefone}?text=${encodeURIComponent(mensagemCliente(p))}`
+    }, 'Chamar no WhatsApp'));
+
+    $('#ped-detalhe').replaceChildren(
+      el('div', { classe: 'ped-cab' },
+        el('h1', { classe: 'titulo' }, `Pedido ${p.numero}`),
+        etiquetaStatus(p.status)
+      ),
+      el('p', { classe: 'ped-situacao' }, `Feito em ${dataHora(p.criadoEm)}. ${situacao}`),
+
+      el('h2', { classe: 'ped-sub' }, 'Cliente'),
+      el('dl', { classe: 'info' },
+        linhaInfo('Nome', `${c.nome} ${c.sobrenome}`),
+        linhaInfo('Telefone', telefoneBR(c.telefone)),
+        linhaInfo(c.contato.tipo === 'email' ? 'E-mail' : 'Contato', c.contato.tipo === 'email' ? c.contato.valor : telefoneBR(c.contato.valor))
+      ),
+
+      el('h2', { classe: 'ped-sub' }, 'Entrega'),
+      el('p', { classe: 'ped-texto' },
+        e.endereco + (e.complemento ? `, ${e.complemento}` : ''), el('br'),
+        `${e.cidade} - ${e.estado} · CEP ${cepBR(e.cep)}`, el('br'), e.pais
+      ),
+
+      el('h2', { classe: 'ped-sub' }, 'Itens'),
+      itens,
+      el('dl', { classe: 'info info--totais' },
+        linhaInfo('Subtotal', preco(p.subtotal)),
+        linhaInfo('Frete', p.frete === null ? 'A combinar' : preco(p.frete)),
+        linhaInfo('Pagamento', PAGTO_TXT[p.pagamento] || p.pagamento),
+        el('div', { classe: 'info__linha info__linha--total' }, el('dt', {}, 'Total'), el('dd', {}, preco(p.total)))
+      ),
+
+      erro,
+      botoes
+    );
+  }
+
+  async function executarAcao(p, acao, corpo, erro, botoes) {
+    erro.hidden = true;
+    botoes.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+    try {
+      const novo = await api(`/api/admin/pedidos/${p.id}/${acao}`, { metodo: 'POST', corpo });
+      renderDetalhe(novo);
+      carregarPedidos();                                  // a lista de trás já fica atualizada
+    } catch (err) {
+      if (!token) return;
+      erro.textContent = err.message;
+      erro.hidden = false;
+      botoes.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+      if (err.message.includes('mudou de status')) abrirPedido(p.id);   // outra pessoa/rotina mexeu: recarrega
+    }
+  }
+
+  /* ---------- filtros e botões da lista ---------- */
+  let tempoBusca = null;
+  $('#ped-busca').addEventListener('input', () => { clearTimeout(tempoBusca); tempoBusca = setTimeout(() => carregarPedidos(), 300); });
+  ['#ped-status', '#ped-de', '#ped-ate'].forEach((s) => $(s).addEventListener('change', () => carregarPedidos()));
+  $('#ped-limpar').addEventListener('click', () => {
+    $('#ped-busca').value = ''; $('#ped-status').value = ''; $('#ped-de').value = ''; $('#ped-ate').value = '';
+    carregarPedidos();
+  });
+  $('#ped-atualizar').addEventListener('click', () => carregarPedidos());
+  $('#ped-mais').addEventListener('click', () => carregarPedidos({ mais: true }));
+  $('#ped-voltar').addEventListener('click', () => { mostrarTelaPedidos(false); carregarPedidos(); });
 
   /* ---------- início ---------- */
   const secaoInicial = secaoDoHash();       // ex.: abriu direto em admin.html#pedidos

@@ -172,10 +172,38 @@
     </section>
 
 
-    <!-- ===== Pedidos (próxima etapa) ===== -->
-    <section id="sec-pedidos" class="caixa" hidden>
-      <h1 class="titulo">Pedidos</h1>
-      <p class="aviso">Em breve: aqui ficam os pedidos dos clientes, com os botões para marcar como pago ou cancelar.</p>
+    <!-- ===== Pedidos ===== -->
+    <section id="sec-pedidos" hidden>
+
+      <div id="ped-tela-lista">
+        <div class="barra">
+          <h1 class="titulo">Pedidos <span id="ped-total" class="titulo__contagem"></span></h1>
+          <button type="button" class="botao botao--claro botao--pequeno" id="ped-atualizar">Atualizar</button>
+        </div>
+
+        <div class="filtros" id="ped-filtros">
+          <input type="search" id="ped-busca" placeholder="Buscar por número ou nome" aria-label="Buscar por número ou nome" autocomplete="off">
+          <select id="ped-status" aria-label="Filtrar por status">
+            <option value="">Todos os status</option>
+            <option value="aguardando">Aguardando pagamento</option>
+            <option value="finalizado">Finalizado</option>
+            <option value="cancelado">Cancelado</option>
+          </select>
+          <label class="filtros__data">De <input type="date" id="ped-de"></label>
+          <label class="filtros__data">Até <input type="date" id="ped-ate"></label>
+          <button type="button" class="link" id="ped-limpar">Limpar filtros</button>
+        </div>
+
+        <p class="aviso" id="ped-aviso" hidden></p>
+        <ul class="lista" id="ped-lista"></ul>
+        <button type="button" class="botao botao--claro botao--pequeno botao--centro" id="ped-mais" hidden>Carregar mais</button>
+      </div>
+
+      <div id="ped-tela-detalhe" class="caixa" hidden>
+        <button type="button" class="link" id="ped-voltar">← Voltar para os pedidos</button>
+        <div id="ped-detalhe"></div>
+      </div>
+
     </section>
 
     <!-- ===== Faturamento (próxima etapa) ===== -->

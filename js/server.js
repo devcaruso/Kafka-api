@@ -2,6 +2,9 @@
    API da loja KAFKA
    - GET  /api/produtos                  (público)  lista os produtos ativos (com disponibilidade por tamanho)
    - GET  /api/disponibilidade           (público)  só a disponibilidade por tamanho (para reconferir o carrinho)
+   - POST /api/pedidos                   (público, com limite de requisições)  registra o pedido e reserva o estoque
+   - GET  /api/admin/pedidos             (só admin) lista com filtros;  GET /api/admin/pedidos/:id  detalhe
+   - POST /api/admin/pedidos/:id/pagar | /cancelar   (só admin)
    - POST /api/login                     entra no painel
    - GET/POST/PUT/DELETE /api/admin/produtos   (só admin)
    - POST /api/admin/upload              (só admin) envia fotos
@@ -21,6 +24,8 @@ const crypto  = require('crypto');
 
 const { validarProduto } = require('./validar');
 const E = require('./estoque');
+const P = require('./pedidos');
+const criarPedidosDb = require('./pedidosDb');
 
 /* ---------- configuração (.env) ---------- */
 const {
@@ -57,6 +62,7 @@ const pool = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 10,
   decimalNumbers: true,
+  timezone: 'Z',                // datas dos pedidos ficam em UTC no banco
   ssl: process.env.DB_SSL === 'true' ? {rejectUnauthorized: false } :
   undefined          // DECIMAL volta como número, não como texto
 });
@@ -159,8 +165,12 @@ function apagarFotos(lista) {
 }
 
 /* ---------- app ---------- */
+const pedidosDb = criarPedidosDb(pool);
+const { ErroPedido } = criarPedidosDb;
+
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 'loopback, uniquelocal');      // atrás do proxy do Render: req.ip passa a ser o do cliente (limites por IP)
 const origensPermitidas = CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
 app.use(cors({
   origin: (origem, cb) => cb(null, !origem || origensPermitidas.includes(origem))
@@ -187,6 +197,49 @@ app.get('/api/disponibilidade', rota(async (req, res) => {
   const lista = await comDisponibilidade(linhas);
   res.set('Cache-Control', 'no-store');
   res.json(lista.map((p) => ({ id: p.id, disponibilidade: p.disponibilidade, esgotado: p.esgotado })));
+}));
+
+/* ---------- público: fazer pedido ---------- */
+// limite simples por IP (na memória): no máximo MAX pedidos a cada JANELA
+function limitar({ max, janelaMs, mensagem }) {
+  const marcas = new Map();                                   // ip → [horários]
+  setInterval(() => {
+    const corte = Date.now() - janelaMs;
+    marcas.forEach((lista, ip) => { if (!lista.some((t) => t > corte)) marcas.delete(ip); });
+  }, janelaMs).unref();
+
+  return (req, res, next) => {
+    const agora = Date.now();
+    const lista = (marcas.get(req.ip) || []).filter((t) => t > agora - janelaMs);
+    if (lista.length >= max) return res.status(429).json({ erro: mensagem });
+    lista.push(agora);
+    marcas.set(req.ip, lista);
+    next();
+  };
+}
+
+const limitarPedidos = limitar({
+  max: 15, janelaMs: 10 * 60 * 1000,
+  mensagem: 'Muitos pedidos em pouco tempo. Tente de novo em alguns minutos.'
+});
+
+// responde erros "esperados" dos pedidos (estoque, status...) com o código certo
+const comErroPedido = (fn) => rota(async (req, res) => {
+  try {
+    await fn(req, res);
+  } catch (e) {
+    if (e instanceof ErroPedido) return res.status(e.status).json({ erro: e.message, ...e.extra });
+    throw e;
+  }
+});
+
+app.post('/api/pedidos', limitarPedidos, comErroPedido(async (req, res) => {
+  const { erros, dados } = P.validarPedidoNovo(req.body);
+  if (erros.length) return res.status(400).json({ erro: 'Confira os dados do pedido', detalhes: erros });
+
+  await pedidosDb.expirarReservas().catch((e) => console.error('expirar reservas:', e.message));   // devolve ao estoque o que venceu
+  const { repetido, pedido } = await pedidosDb.criar(dados);
+  res.status(repetido ? 200 : 201).json(pedido);
 }));
 
 /* ---------- login ---------- */
@@ -301,6 +354,37 @@ app.delete('/api/admin/produtos/:id', exigirAdmin, rota(async (req, res) => {
   res.json({ ok: true });
 }));
 
+/* ---------- admin: pedidos ---------- */
+app.get('/api/admin/pedidos', exigirAdmin, comErroPedido(async (req, res) => {
+  const { status, de, ate, q } = req.query;
+  if (status && !P.STATUS.includes(String(status))) return res.status(400).json({ erro: 'Status inválido' });
+
+  await pedidosDb.expirarReservas().catch((e) => console.error('expirar reservas:', e.message));
+  const pagina = Math.max(1, parseInt(req.query.pagina, 10) || 1);
+  res.json(await pedidosDb.listar({
+    status: status ? String(status) : '',
+    de: de ? String(de) : '', ate: ate ? String(ate) : '', q: q ? String(q).slice(0, 80) : '',
+    pagina, limite: 30
+  }));
+}));
+
+const idPedido = (req) => (/^\d{1,9}$/.test(req.params.id) ? Number(req.params.id) : 0);
+
+app.get('/api/admin/pedidos/:id', exigirAdmin, comErroPedido(async (req, res) => {
+  await pedidosDb.expirarReservas().catch((e) => console.error('expirar reservas:', e.message));
+  const pedido = await pedidosDb.detalhe(idPedido(req));
+  if (!pedido) return res.status(404).json({ erro: 'Pedido não encontrado' });
+  res.json(pedido);
+}));
+
+app.post('/api/admin/pedidos/:id/pagar', exigirAdmin, comErroPedido(async (req, res) => {
+  res.json(await pedidosDb.pagar(idPedido(req)));
+}));
+
+app.post('/api/admin/pedidos/:id/cancelar', exigirAdmin, comErroPedido(async (req, res) => {
+  res.json(await pedidosDb.cancelar(idPedido(req), { estorno: req.body && req.body.confirmarEstorno === true }));
+}));
+
 /* ---------- admin: envio de fotos ---------- */
 const EXTENSOES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
@@ -363,10 +447,17 @@ async function garantirTabelaEstoque() {
 pool.query('SELECT 1')
   .then(garantirColunaCategoria)
   .then(garantirTabelaEstoque)
+  .then(() => pedidosDb.garantirTabelas())
+  .then(() => pedidosDb.expirarReservas())
   .then(() => {
     app.listen(Number(PORT), () => {
       console.log(`API da KAFKA rodando em http://localhost:${PORT}`);
     });
+
+    // a cada minuto: pedidos sem pagamento com a reserva vencida (48 h) são cancelados e a peça volta para a loja
+    setInterval(() => {
+      pedidosDb.expirarReservas().catch((e) => console.error('expirar reservas:', e.message));
+    }, 60 * 1000).unref();
   })
   .catch((e) => {
     console.error('Não consegui conectar no MySQL:', e.code || e.message);
