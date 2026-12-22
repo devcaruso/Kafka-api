@@ -11,12 +11,45 @@ let PRODUTOS = [];
 // fotos enviadas pelo painel ficam na API; as da pasta img/ ficam no próprio site
 const urlFoto = (f) => (typeof f === 'string' && f.startsWith('/uploads/') ? API_URL + f : f);
 
+/* ---------- cache da última lista (a loja abre na hora, a busca nova acontece por trás) ----------
+   O cache só serve para MOSTRAR rápido. Quem precisa do dado certo (carrinho, checkout, página do
+   produto) espera "produtosPronto", que sempre é a resposta nova da API. Preço e estoque são
+   conferidos de novo pelo servidor na hora do pedido. */
+const CHAVE_CACHE_PRODUTOS = 'kafka:produtos';
+const VALIDADE_CACHE_PRODUTOS = 7 * 24 * 60 * 60 * 1000;      // 7 dias
+
+const montarProdutos = (lista) => lista.map((p) => ({ ...p, fotos: (p.fotos || []).map(urlFoto) }));
+
+function lerCacheProdutos() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_CACHE_PRODUTOS));
+    if (!salvo || !Array.isArray(salvo.lista) || !salvo.lista.length) return null;
+    if (Date.now() - salvo.t > VALIDADE_CACHE_PRODUTOS) return null;
+    if (!salvo.lista.every((p) => p && typeof p.id === 'string' && typeof p.nome === 'string' && Number.isFinite(Number(p.preco)))) return null;
+    return salvo.lista;
+  } catch {
+    return null;
+  }
+}
+
+function guardarCacheProdutos(lista) {
+  try {
+    if (lista.length) localStorage.setItem(CHAVE_CACHE_PRODUTOS, JSON.stringify({ t: Date.now(), lista }));
+    else localStorage.removeItem(CHAVE_CACHE_PRODUTOS);               // loja sem produtos: não guarda lista vazia
+  } catch { /* sem espaço ou modo privado: segue sem cache */ }
+}
+
+// já deixa a lista guardada disponível (só a grade da loja usa isso para desenhar de imediato)
+const cacheInicial = lerCacheProdutos();
+if (cacheInicial) PRODUTOS = montarProdutos(cacheInicial);
+
 async function carregarProdutos() {
   const resposta = await fetch(`${API_URL}/api/produtos`, { cache: 'no-store' });
   if (!resposta.ok) throw new Error('A API respondeu ' + resposta.status);
 
   const lista = await resposta.json();
-  PRODUTOS = lista.map((p) => ({ ...p, fotos: p.fotos.map(urlFoto) }));
+  PRODUTOS = montarProdutos(lista);
+  guardarCacheProdutos(lista);
   return PRODUTOS;
 }
 
@@ -56,7 +89,7 @@ async function atualizarDisponibilidade() {
 /* Textos das abas "Envio" e "Devoluções e trocas" (valem para todos os produtos) */
 const INFO_LOJA = {
   envio:
-    "Enviamos para toda a região. O prazo de postagem é de até 2 dias úteis após a confirmação do pagamento.\n" +
+    "Enviamos para todo o Brasil. O prazo de postagem é de até 3 dias úteis após a confirmação do pagamento.\n" +
     "Frete grátis em compras acima de R$ 480.",
   devolucoes:
     "Você tem até 7 dias após o recebimento para devolver ou trocar a peça, desde que ela esteja sem uso e com a etiqueta."

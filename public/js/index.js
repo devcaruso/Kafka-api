@@ -96,6 +96,19 @@ function montarMenu() {
 
 montarMenu();
 
+const tituloCategoria = (categoria) => (categoria ? `
+    <div class="catalogo__topo">
+      <h2 class="catalogo__titulo">${escapar(nomeCategoria(categoria) || categoria)}</h2>
+      <a href="index.html#catalogo" class="catalogo__todos">Ver todos</a>
+    </div>` : '');
+
+// "esqueleto" da grade: cards cinza pulsando enquanto a primeira busca não termina
+const esqueletoHTML = (categoria) => tituloCategoria(categoria) + `
+  <span class="visualmente-oculto">Carregando produtos...</span>
+  <ul class="grade grade--carregando" aria-hidden="true">${
+    '<li class="card card--esqueleto"><div class="card__midia"></div><div class="esqueleto__info"><span></span><span></span></div></li>'.repeat(8)
+  }</ul>`;
+
 function renderizarGrade() {
   const alvo = document.getElementById('grade-produtos');
   if (!alvo) return;
@@ -103,33 +116,48 @@ function renderizarGrade() {
   const categoria = new URLSearchParams(location.search).get('categoria');           // ?categoria=camisas
   const lista     = categoria ? PRODUTOS.filter((p) => p.categoria === categoria) : PRODUTOS;
 
-  const titulo = categoria ? `
-    <div class="catalogo__topo">
-      <h2 class="catalogo__titulo">${escapar(nomeCategoria(categoria) || categoria)}</h2>
-      <a href="index.html#catalogo" class="catalogo__todos">Ver todos</a>
-    </div>` : '';
+  const titulo = tituloCategoria(categoria);
 
   const vazio = categoria ? 'Nenhum produto nesta categoria' : 'Nenhum produto cadastrado';
 
   alvo.innerHTML = titulo + (lista.length
     ? `<ul class="grade">${lista.map(cardHTML).join('')}</ul>`
     : `<p class="grade-vazia">${vazio}</p>`);
-
-  // veio de um link com #catalogo (menu): a grade acabou de aparecer, então rola até ela
-  if (location.hash === '#catalogo') document.getElementById('catalogo').scrollIntoView();
 }
 
-// espera os produtos chegarem da API e desenha a grade
+/* Desenha a grade:
+   1) se há uma lista guardada da última visita, mostra NA HORA;
+   2) senão, mostra o esqueleto;
+   3) quando a lista nova chega da API, atualiza (só redesenha se algo mudou). */
 (() => {
   const alvo = document.getElementById('grade-produtos');
   if (!alvo) return;
 
-  alvo.innerHTML = '<p class="grade-vazia">Carregando produtos...</p>';
+  let naTela = null;                      // assinatura do que está desenhado
+  const desenhar = () => {
+    const assinatura = JSON.stringify(PRODUTOS);
+    if (assinatura === naTela) return;
+    naTela = assinatura;
+    renderizarGrade();
+  };
+
+  if (PRODUTOS.length) {
+    desenhar();
+  } else {
+    alvo.innerHTML = esqueletoHTML(new URLSearchParams(location.search).get('categoria'));
+    alvo.setAttribute('aria-busy', 'true');
+  }
+
+  // veio de um link com #catalogo (menu): rola até a grade já no primeiro desenho
+  if (location.hash === '#catalogo') document.getElementById('catalogo').scrollIntoView();
+
   produtosPronto
-    .then(renderizarGrade)
+    .then(desenhar)
     .catch(() => {
-      alvo.innerHTML = '<p class="grade-vazia">Não foi possível carregar os produtos. Tente novamente em instantes.</p>';
-    });
+      // com a lista guardada na tela, mantém ela; sem nada para mostrar, avisa
+      if (!PRODUTOS.length) alvo.innerHTML = '<p class="grade-vazia">Não foi possível carregar os produtos. Tente novamente em instantes.</p>';
+    })
+    .finally(() => alvo.removeAttribute('aria-busy'));
 })();
 
 /* ================================================
