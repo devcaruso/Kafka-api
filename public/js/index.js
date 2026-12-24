@@ -39,6 +39,11 @@
   document.addEventListener('carrinho:abriu', () => {
     if (menu.classList.contains('is-aberto')) fechar(false);
   });
+
+  // escolheu uma categoria (a grade troca sem recarregar a página) → o menu se fecha
+  document.addEventListener('categoria:mudou', () => {
+    if (menu.classList.contains('is-aberto')) fechar(false);
+  });
 })();
 
 /* ================================================
@@ -90,7 +95,7 @@ function montarMenu() {
 
   lista.innerHTML = itens.map((i) => {
     const ativo = naLoja && (i.id === null ? !atual : i.id === atual);
-    return `<li><a href="${i.href}"${ativo ? ' class="is-ativo" aria-current="page"' : ''}>${escapar(i.nome)}</a></li>`;
+    return `<li><a href="${i.href}" data-filtro="${escapar(i.id || '')}"${ativo ? ' class="is-ativo" aria-current="page"' : ''}>${escapar(i.nome)}</a></li>`;
   }).join('');
 }
 
@@ -99,7 +104,7 @@ montarMenu();
 const tituloCategoria = (categoria) => (categoria ? `
     <div class="catalogo__topo">
       <h2 class="catalogo__titulo">${escapar(nomeCategoria(categoria) || categoria)}</h2>
-      <a href="index.html#catalogo" class="catalogo__todos">Ver todos</a>
+      <a href="index.html#catalogo" class="catalogo__todos" data-filtro="">Ver todos</a>
     </div>` : '');
 
 // "esqueleto" da grade: cards cinza pulsando enquanto a primeira busca não termina
@@ -133,31 +138,65 @@ function renderizarGrade() {
   const alvo = document.getElementById('grade-produtos');
   if (!alvo) return;
 
-  let naTela = null;                      // assinatura do que está desenhado
+  const categoriaAtual = () => new URLSearchParams(location.search).get('categoria');
+
+  let naTela   = null;                    // assinatura do que está desenhado (categoria + produtos)
+  let carregou = false;                   // a API já respondeu (com sucesso ou não)
+  let falhou   = false;
+
   const desenhar = () => {
-    const assinatura = JSON.stringify(PRODUTOS);
+    const assinatura = categoriaAtual() + '|' + JSON.stringify(PRODUTOS);
     if (assinatura === naTela) return;
     naTela = assinatura;
     renderizarGrade();
   };
 
-  if (PRODUTOS.length) {
-    desenhar();
-  } else {
-    alvo.innerHTML = esqueletoHTML(new URLSearchParams(location.search).get('categoria'));
-    alvo.setAttribute('aria-busy', 'true');
-  }
+  // o que mostrar agora: grade (da API ou do cache), esqueleto (carregando) ou erro
+  const atualizar = () => {
+    if (PRODUTOS.length || (carregou && !falhou)) { desenhar(); return; }
+    naTela = null;
+    if (falhou) {
+      alvo.innerHTML = '<p class="grade-vazia">Não foi possível carregar os produtos. Tente novamente em instantes.</p>';
+    } else {
+      alvo.innerHTML = esqueletoHTML(categoriaAtual());
+      alvo.setAttribute('aria-busy', 'true');
+    }
+  };
+
+  atualizar();
 
   // veio de um link com #catalogo (menu): rola até a grade já no primeiro desenho
   if (location.hash === '#catalogo') document.getElementById('catalogo').scrollIntoView();
 
   produtosPronto
-    .then(desenhar)
-    .catch(() => {
-      // com a lista guardada na tela, mantém ela; sem nada para mostrar, avisa
-      if (!PRODUTOS.length) alvo.innerHTML = '<p class="grade-vazia">Não foi possível carregar os produtos. Tente novamente em instantes.</p>';
-    })
+    .then(
+      () => { carregou = true; atualizar(); },
+      () => { carregou = true; falhou = true; atualizar(); }              // com a lista guardada na tela, ela fica
+    )
     .finally(() => alvo.removeAttribute('aria-busy'));
+
+  /* Trocar de categoria SEM recarregar a página: os produtos já estão aqui, só filtra.
+     (Ctrl/⌘+clique, botão do meio etc. continuam abrindo o link normalmente.) */
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest && e.target.closest('a[data-filtro]');
+    if (!link || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+
+    const url = new URL(location.href);
+    if (link.dataset.filtro) url.searchParams.set('categoria', link.dataset.filtro);
+    else                     url.searchParams.delete('categoria');
+    url.hash = 'catalogo';
+
+    if (url.search !== location.search)      history.pushState(null, '', url);       // o "voltar" do navegador volta para a categoria anterior
+    else if (url.hash !== location.hash)     history.replaceState(null, '', url);
+
+    document.dispatchEvent(new CustomEvent('categoria:mudou'));
+    montarMenu();
+    atualizar();
+    document.getElementById('catalogo').scrollIntoView();
+  });
+
+  window.addEventListener('popstate', () => { montarMenu(); atualizar(); });
 })();
 
 /* ================================================
