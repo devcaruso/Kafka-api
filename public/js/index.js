@@ -324,3 +324,53 @@ function renderizarGrade() {
     Carrinho.abrir();                     // mostra o carrinho já com o item
   });
 })();
+
+(() => {
+  const header = document.querySelector('.header');
+  if (!header) return;
+
+  let ultimoY = window.scrollY;
+  let temporizador = null;
+  let aguardandoQuadro = false;
+
+  function mostrar() {
+    header.classList.remove('is-oculto');
+  }
+
+  function esconder() {
+    if (!document.body.classList.contains('menu-aberto')) {
+      header.classList.add('is-oculto');
+    }
+  }
+
+  function aoRolar() {
+    aguardandoQuadro = false;
+
+    const y = Math.max(window.scrollY, 0);
+    const diferenca = y - ultimoY;
+
+    header.classList.toggle('is-rolado', y > 80);
+
+    if (y <= 80 || diferenca < -6) {
+      mostrar();              // topo da página ou rolando para cima
+    } else if (diferenca > 6 && y > 140) {
+      esconder();             // rolando para baixo
+    }
+
+    ultimoY = y;
+
+    // parou de rolar por 350 ms → o header volta
+    clearTimeout(temporizador);
+    temporizador = setTimeout(mostrar, 350);
+  }
+
+  window.addEventListener('scroll', () => {
+    if (!aguardandoQuadro) {
+      aguardandoQuadro = true;
+      requestAnimationFrame(aoRolar);
+    }
+  }, { passive: true });
+
+  // se o foco do teclado entrar no header, ele precisa estar visível
+  header.addEventListener('focusin', mostrar);
+})();

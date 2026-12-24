@@ -1698,3 +1698,34 @@ body.carrinho-aberto {
   .card__botao:disabled::before,
   .card--escuro .card__botao:disabled::before { color: #bbb; }
 }
+
+.header {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 80;
+  transition: transform 0.28s ease, background 0.3s ease, color 0.3s ease;
+  will-change: transform;
+}
+
+.header.is-oculto {
+  transform: translateY(-100%);
+}
+
+/* Fora do hero, ganha fundo claro para continuar legível sobre o catálogo */
+.header.is-rolado {
+  background: rgba(247, 246, 243, 0.94);
+  color: #111;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+/* A faixa de aviso continua no hero, logo abaixo do header fixo */
+.aviso {
+  margin-top: calc(52px + env(safe-area-inset-top, 0px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header {
+    transition: none;
+  }
+}
