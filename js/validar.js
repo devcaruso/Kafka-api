@@ -4,6 +4,7 @@
    ===================================================== */
 
 const { validarEstoque } = require('./estoque');
+const fotosNuvem = require('./fotos');
 
 const REGEX_ID      = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const REGEX_FOTO    = /^(?:\/uploads\/[A-Za-z0-9._-]+|img\/[A-Za-z0-9._\/-]+)$/;   // enviada pelo painel OU da pasta img/ do site
@@ -70,7 +71,7 @@ function validarProduto(corpo, { criando }) {
   }
 
   let fotos = Array.isArray(b.fotos) ? b.fotos.map((f) => String(f)) : [];
-  if (!fotos.length || fotos.length > 10 || !fotos.every((f) => REGEX_FOTO.test(f) && !f.includes('..'))) {
+  if (!fotos.length || fotos.length > 10 || !fotos.every((f) => (REGEX_FOTO.test(f) || fotosNuvem.ehFotoDoCloudinary(f)) && !f.includes('..'))) {
     erros.push('Envie de 1 a 10 fotos');
     fotos = [];
   }

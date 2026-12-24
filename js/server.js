@@ -21,10 +21,10 @@ const jwt     = require('jsonwebtoken');
 const multer  = require('multer');
 const path    = require('path');
 const fs      = require('fs');
-const crypto  = require('crypto');
 
 const { validarProduto } = require('./validar');
 const E = require('./estoque');
+const fotosNuvem = require('./fotos');
 const P = require('./pedidos');
 const criarPedidosDb = require('./pedidosDb');
 
@@ -158,11 +158,13 @@ async function gravarEstoque(conn, id, tamanhos, estoque) {
   }
 }
 
-// apaga do disco as fotos enviadas pelo painel que não são mais usadas
+// apaga as fotos enviadas pelo painel que não são mais usadas (do disco, se antigas, ou do Cloudinary)
 function apagarFotos(lista) {
   lista
     .filter((f) => typeof f === 'string' && f.startsWith('/uploads/'))
     .forEach((f) => fs.unlink(path.join(UPLOADS, path.basename(f)), () => {}));
+
+  fotosNuvem.apagar(lista.filter((f) => typeof f === 'string')).catch((e) => console.error('apagar fotos:', e.message));
 }
 
 /* ---------- app ---------- */
@@ -394,18 +396,27 @@ app.get('/api/admin/faturamento', exigirAdmin, comErroPedido(async (req, res) =>
 /* ---------- admin: envio de fotos ---------- */
 const EXTENSOES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
+// as fotos passam pela memória e vão direto para o Cloudinary (o disco do Render some a cada reinício)
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: UPLOADS,
-    filename: (req, file, cb) => cb(null, crypto.randomBytes(12).toString('hex') + EXTENSOES[file.mimetype])
-  }),
+  storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 8 },
   fileFilter: (req, file, cb) => (EXTENSOES[file.mimetype] ? cb(null, true) : cb(new Error('FORMATO')))
 });
 
-app.post('/api/admin/upload', exigirAdmin, upload.array('fotos', 8), (req, res) => {
-  res.json({ urls: req.files.map((f) => '/uploads/' + f.filename) });
-});
+app.post('/api/admin/upload', exigirAdmin, (req, res, next) => {
+  if (!fotosNuvem.configurado()) {
+    return res.status(503).json({ erro: 'Envio de fotos não configurado: falta a variável CLOUDINARY_URL no servidor.' });
+  }
+  next();
+}, upload.array('fotos', 8), rota(async (req, res) => {
+  if (!req.files || !req.files.length) return res.status(400).json({ erro: 'Nenhuma foto enviada' });
+  try {
+    res.json({ urls: await fotosNuvem.enviar(req.files) });
+  } catch (e) {
+    console.error('Cloudinary:', e.message || e);
+    res.status(502).json({ erro: 'Não foi possível enviar as fotos agora. Tente de novo.' });
+  }
+}));
 
 /* ---------- site (pasta public/) ---------- */
 // Só o conteúdo de public/ fica aberto na internet. O código (js/), o package.json e o .env não.
