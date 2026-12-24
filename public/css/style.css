@@ -1746,3 +1746,47 @@ body.menu-aberto .header {
     transition: none;
   }
 }
+
+
+/* ---------- Pedido: erro ao enviar ---------- */
+.checkout__erro-envio { margin: 0 0 10px; font-size: 12px; line-height: 1.4; }
+
+/* ---------- Esqueleto da grade (enquanto a lista carrega) ---------- */
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.card--esqueleto .card__midia,
+.esqueleto__info span {
+  background: #ececec;
+  animation: esqueleto-pulsar 1.3s ease-in-out infinite;
+}
+
+.esqueleto__info {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px 28px;
+}
+
+.esqueleto__info span { display: block; height: 9px; border-radius: 2px; }
+.esqueleto__info span:first-child { width: 55%; }
+.esqueleto__info span:last-child  { width: 25%; }
+
+@keyframes esqueleto-pulsar {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card--esqueleto .card__midia,
+  .esqueleto__info span { animation: none; }
+}
