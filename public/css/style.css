@@ -1703,6 +1703,13 @@ body.carrinho-aberto {
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 80;
+  color: #fff;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(0, 0, 0, 0.38) 65%,
+    rgba(0, 0, 0, 0) 100%
+  );
   transition: transform 0.28s ease, background 0.3s ease, color 0.3s ease;
   will-change: transform;
 }
@@ -1711,12 +1718,22 @@ body.carrinho-aberto {
   transform: translateY(-100%);
 }
 
-/* Fora do hero, ganha fundo claro para continuar legível sobre o catálogo */
+/* Fora do hero, continua branco no texto e escuro no fundo,
+   igual ao visual original — nada de fundo branco. */
 .header.is-rolado {
-  background: rgba(247, 246, 243, 0.94);
+  color: #fff;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.78) 0%,
+    rgba(0, 0, 0, 0.45) 70%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+/* Com o menu lateral aberto, mantém o comportamento original */
+body.menu-aberto .header {
+  background: #f7f6f3;
   color: #111;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 /* A faixa de aviso continua no hero, logo abaixo do header fixo */
